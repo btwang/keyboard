@@ -164,11 +164,8 @@ fun TouchpadScreen(
                     )
                 }
 
-                // 右：各配置 pill。横屏时滚动速度和震动会被挤出屏幕，放进可滑动区域。
+                // 右：各配置 pill（对齐 Bluke，wrap content 靠 SpaceBetween 贴右）。
                 Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

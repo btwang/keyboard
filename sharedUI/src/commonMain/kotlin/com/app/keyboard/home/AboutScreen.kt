@@ -2,6 +2,7 @@ package com.app.keyboard.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,9 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.app.keyboard.prefs.AppPreferences
@@ -34,10 +37,13 @@ private const val GITHUB_URL = "https://github.com/arnav-kr/Bluke"
 private const val EMAIL_URL = "mailto:bluke@arnv.dev"
 
 @Composable
-fun AboutScreen(prefs: AppPreferences) {
+fun AboutScreen(
+    prefs: AppPreferences,
+    onNavigate: (SettingsDestination) -> Unit,
+) {
     val openUrl = rememberOpenUrl()
     var tapCount by remember { mutableIntStateOf(0) }
-    val isDev = remember { prefs.getBoolean("is_developer_mode", false) }
+    val version = appVersionName()
 
     Column(
         modifier = Modifier
@@ -45,19 +51,21 @@ fun AboutScreen(prefs: AppPreferences) {
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
 
+        // Logo：无涟漪，点 5 次开启开发者模式
         Box(
             modifier = Modifier
                 .size(100.dp)
                 .clip(CircleShape)
                 .background(LocalHomeColors.current.primary)
-                .clickable {
-                    if (isDev) return@clickable
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {
                     tapCount += 1
-                    if (tapCount >= 5) {
+                    if (tapCount == 5) {
                         prefs.putBoolean("is_developer_mode", true)
-                        tapCount = 0
                     }
                 },
             contentAlignment = Alignment.Center,
@@ -78,21 +86,25 @@ fun AboutScreen(prefs: AppPreferences) {
             color = LocalHomeColors.current.onSurface,
         )
         Text(
-            text = "Version 1.0.0",
-            style = MaterialTheme.typography.bodyMedium,
+            text = "Version $version",
+            style = MaterialTheme.typography.bodyLarge,
             color = LocalHomeColors.current.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp),
         )
 
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SocialChip(
                 icon = HomeIcons.Code,
                 label = "GitHub",
+                containerColor = LocalHomeColors.current.primaryContainer,
+                contentColor = LocalHomeColors.current.onPrimaryContainer,
                 onClick = { openUrl(GITHUB_URL) },
             )
             SocialChip(
                 icon = HomeIcons.Email,
                 label = "Email",
+                containerColor = LocalHomeColors.current.primaryContainer,
+                contentColor = LocalHomeColors.current.onPrimaryContainer,
                 onClick = { openUrl(EMAIL_URL) },
             )
         }
@@ -106,7 +118,7 @@ fun AboutScreen(prefs: AppPreferences) {
                         modifier = Modifier
                             .padding(end = 16.dp)
                             .size(44.dp)
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(CircleShape)
                             .background(LocalHomeColors.current.primary),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -122,7 +134,7 @@ fun AboutScreen(prefs: AppPreferences) {
                             "Arnav Kumar",
                             style = MaterialTheme.typography.titleMedium,
                             color = LocalHomeColors.current.onSurface,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            fontWeight = FontWeight.Bold,
                         )
                         Text(
                             "@arnav-kr",
@@ -146,62 +158,62 @@ fun AboutScreen(prefs: AppPreferences) {
                     SocialChip(
                         icon = HomeIcons.Code,
                         label = "GitHub",
+                        containerColor = LocalHomeColors.current.secondaryContainer,
+                        contentColor = LocalHomeColors.current.onSecondaryContainer,
                         onClick = { openUrl("https://github.com/arnav-kr") },
                     )
                     SocialChip(
                         icon = HomeIcons.Coffee,
                         label = "Buy Me a Coffee",
+                        containerColor = LocalHomeColors.current.tertiaryContainer,
+                        contentColor = LocalHomeColors.current.onTertiaryContainer,
                         onClick = { openUrl("https://buymeacoffee.com/arnavkr") },
                     )
                 }
             }
         }
 
-        SettingsGroup(title = "App") {
-            SettingsItem(
-                title = "Changelogs",
-                icon = {
-                    Icon(
-                        HomeIcons.History,
-                        null,
-                        tint = LocalHomeColors.current.primary,
-                    )
-                },
-                onClick = { openUrl("$GITHUB_URL/releases") },
-            )
-            SettingsItem(
-                title = "Licenses",
-                icon = {
-                    Icon(
-                        HomeIcons.Policy,
-                        null,
-                        tint = LocalHomeColors.current.primary,
-                    )
-                },
-            )
-            SettingsItem(
-                title = "Report issue",
-                icon = {
-                    Icon(
-                        HomeIcons.BugReport,
-                        null,
-                        tint = LocalHomeColors.current.primary,
-                    )
-                },
-                onClick = { openUrl("$GITHUB_URL/issues/new") },
-            )
-            SettingsItem(
-                title = "Feature request",
-                icon = {
-                    Icon(
-                        HomeIcons.Lightbulb,
-                        null,
-                        tint = LocalHomeColors.current.primary,
-                    )
-                },
-                onClick = { openUrl("$GITHUB_URL/issues/new") },
-            )
-        }
+        SettingsCardGroup(
+            title = "App",
+            items = listOf(
+                SettingsItemData(
+                    title = "Changelogs",
+                    subtitle = "History of all the changes made to the app",
+                    icon = {
+                        Icon(HomeIcons.History, null, tint = LocalHomeColors.current.primary)
+                    },
+                    onClick = { openUrl("$GITHUB_URL/releases") },
+                ),
+                SettingsItemData(
+                    title = "Licenses",
+                    subtitle = "View the licenses that the app and libraries are using",
+                    icon = {
+                        Icon(HomeIcons.Policy, null, tint = LocalHomeColors.current.primary)
+                    },
+                    onClick = { onNavigate(SettingsDestination.LICENSES) },
+                ),
+                SettingsItemData(
+                    title = "Report issue",
+                    subtitle = "Report any issue or bug you have encountered while using the app",
+                    icon = {
+                        Icon(HomeIcons.BugReport, null, tint = LocalHomeColors.current.primary)
+                    },
+                    onClick = {
+                        openUrl("$GITHUB_URL/issues/new?template=bug_report.md")
+                    },
+                ),
+                SettingsItemData(
+                    title = "Feature request",
+                    subtitle = "If you have any ideas or suggestions for the app, let us know",
+                    icon = {
+                        Icon(HomeIcons.Lightbulb, null, tint = LocalHomeColors.current.primary)
+                    },
+                    onClick = {
+                        openUrl("$GITHUB_URL/issues/new?template=feature_request.md")
+                    },
+                ),
+            ),
+        )
 
         Spacer(Modifier.height(32.dp))
     }
@@ -209,29 +221,32 @@ fun AboutScreen(prefs: AppPreferences) {
 
 @Composable
 private fun SocialChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
+    containerColor: Color,
+    contentColor: Color,
     onClick: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(LocalHomeColors.current.tertiaryContainer)
+            .clip(CircleShape)
+            .background(containerColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = LocalHomeColors.current.onTertiaryContainer,
+            tint = contentColor,
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.size(8.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = LocalHomeColors.current.onTertiaryContainer,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = contentColor,
         )
     }
 }

@@ -115,7 +115,7 @@ fun GamepadScreen(
     var rx by remember { mutableFloatStateOf(0f) }
     var ry by remember { mutableFloatStateOf(0f) }
 
-    val dpadMode = GamepadDpadMode.fromPreference(prefs.getString("gamepad_dpad_mode", null))
+    val dpadMode = GamepadDpadMode.fromPreference(prefs.getString("gamepad_dpad_output_mode", null))
     LaunchedEffect(dpadMode) { hidController.setGamepadDpadMode(dpadMode) }
     val vibe: (Long) -> Unit = { ms -> if (vibrationEnabled) haptic.buzz(ms) }
     val press = { id: Int -> hidController.setGamepadButton(id, true); vibe(15) }
@@ -205,9 +205,6 @@ fun GamepadScreen(
                     )
                 }
                 Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

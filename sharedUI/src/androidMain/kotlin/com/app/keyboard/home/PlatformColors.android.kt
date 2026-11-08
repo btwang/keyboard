@@ -49,6 +49,7 @@ private fun androidx.compose.material3.ColorScheme.toHomeColors() = HomeColors(
     onPrimary = onPrimary,
     primaryContainer = primaryContainer,
     onPrimaryContainer = onPrimaryContainer,
+    secondary = secondary,
     secondaryContainer = secondaryContainer,
     onSecondaryContainer = onSecondaryContainer,
     tertiaryContainer = tertiaryContainer,

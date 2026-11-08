@@ -121,12 +121,8 @@ open class BleDeviceSelectionController(
 
     /** 开始扫描附近 BLE 设备 */
     fun startScan() {
-        if (!repository.isBluetoothEnabled.value) {
-            _uiState.update {
-                it.copy(statusMessage = "请先开启蓝牙")
-            }
-            return
-        }
+        // 不在此处拦截 isBluetoothEnabled：iOS 首次启动时 CBCentralManager 异步初始化，
+        // native handler 会在 PoweredOn 回调时自动开始 pending 扫描。
         repository.startScan()
     }
 

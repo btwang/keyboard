@@ -121,6 +121,9 @@ public class AndroidBleGattClient(
     private val _transportMessage = MutableStateFlow<String?>(null)
     val transportMessage: StateFlow<String?> = _transportMessage.asStateFlow()
 
+    private val _lockState = MutableStateFlow(com.app.keyboard.hid.HidLockState())
+    val lockState: StateFlow<com.app.keyboard.hid.HidLockState> = _lockState.asStateFlow()
+
     @SuppressLint("MissingPermission")
     fun connect(device: BleDevice) {
         if (!hasConnectPermission()) {
@@ -241,6 +244,7 @@ public class AndroidBleGattClient(
         targetServiceUuid = null
         targetWriteCharacteristicUuid = null
         targetNotifyCharacteristicUuid = null
+        _lockState.value = com.app.keyboard.hid.HidLockState()
         if (nextState != null) {
             _connectionState.value = nextState
         }
@@ -633,6 +637,13 @@ public class AndroidBleGattClient(
             val data = characteristic.value ?: return
             val hex = data.joinToString(" ") { "%02X".format(it) }
             Log.i("BLE_BENCH", "NOTIFY [${data.size}B]: $hex")
+
+            // 主机 LED 回报（1 字节，或带 Report ID 的 2 字节）：更新锁键状态。
+            // 其他长度（8/4/14）是压测/键鼠报文，不在此处理。
+            com.app.keyboard.hid.HidLedReport.parse(data)?.let { parsed ->
+                _lockState.value = parsed
+                Log.d(TAG, "LED report caps=${parsed.capsLock} num=${parsed.numLock} scroll=${parsed.scrollLock}")
+            }
 
             // 匹配序列号计算端到端延迟
             var e2eLatency = -1L

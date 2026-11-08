@@ -10,23 +10,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.app.keyboard.prefs.AppPreferences
 
 @Composable
-fun DarkThemeScreen(prefs: AppPreferences) {
-    var themeMode by remember {
-        mutableIntStateOf(prefs.getInt("theme_mode", 0))
-    }
-    var highContrast by remember {
-        mutableStateOf(prefs.getBoolean("high_contrast_mode", false))
-    }
+fun DarkThemeScreen(
+    themeState: HomeThemeState,
+) {
+    val themeMode = themeState.themeMode
+    val highContrast = themeState.highContrast
 
     Column(
         modifier = Modifier
@@ -42,48 +34,30 @@ fun DarkThemeScreen(prefs: AppPreferences) {
                     action = {
                         RadioButton(
                             selected = themeMode == 0,
-                            onClick = {
-                                themeMode = 0
-                                prefs.putInt("theme_mode", 0)
-                            },
+                            onClick = { themeState.updateThemeMode(0) },
                         )
                     },
-                    onClick = {
-                        themeMode = 0
-                        prefs.putInt("theme_mode", 0)
-                    },
+                    onClick = { themeState.updateThemeMode(0) },
                 ),
                 SettingsItemData(
                     title = "Off",
                     action = {
                         RadioButton(
                             selected = themeMode == 1,
-                            onClick = {
-                                themeMode = 1
-                                prefs.putInt("theme_mode", 1)
-                            },
+                            onClick = { themeState.updateThemeMode(1) },
                         )
                     },
-                    onClick = {
-                        themeMode = 1
-                        prefs.putInt("theme_mode", 1)
-                    },
+                    onClick = { themeState.updateThemeMode(1) },
                 ),
                 SettingsItemData(
                     title = "On",
                     action = {
                         RadioButton(
                             selected = themeMode == 2,
-                            onClick = {
-                                themeMode = 2
-                                prefs.putInt("theme_mode", 2)
-                            },
+                            onClick = { themeState.updateThemeMode(2) },
                         )
                     },
-                    onClick = {
-                        themeMode = 2
-                        prefs.putInt("theme_mode", 2)
-                    },
+                    onClick = { themeState.updateThemeMode(2) },
                 ),
             ),
         )
@@ -105,8 +79,7 @@ fun DarkThemeScreen(prefs: AppPreferences) {
                         Switch(
                             checked = highContrast,
                             onCheckedChange = {
-                                highContrast = it
-                                prefs.putBoolean("high_contrast_mode", it)
+                                themeState.updateHighContrast(it)
                             },
                         )
                     },

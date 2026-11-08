@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -59,9 +60,13 @@ import com.app.keyboard.prefs.PrefKeys
 fun HomeScreen(
     controller: BleDeviceSelectionController,
     prefs: com.app.keyboard.prefs.AppPreferences,
+    onEnableBluetooth: (() -> Unit)? = null,
 ) {
     val uiState by controller.uiState.collectAsState()
     val isConnected = uiState.connectionState is BleConnectionState.Connected
+    val lockState by controller.repository.lockState.collectAsState()
+
+    val themeState = remember { HomeThemeState(prefs) }
 
     var inputMode by remember {
         mutableStateOf(InputMode.fromId(prefs.getInt(PrefKeys.LAUNCH_MODE, InputMode.KEYBOARD.id)))
@@ -93,22 +98,32 @@ fun HomeScreen(
     // 横屏锁定：只有进入键盘模式或预览模式时才横屏，连接页面保持竖屏
     LockScreenOrientation(landscape = (inKeyboardMode || previewMode != null) && !showSettings)
 
-    val dynamicColor = prefs.getBoolean(
-        com.app.keyboard.prefs.PrefKeys.DYNAMIC_COLOR,
-        true,
-    )
-    val themeMode = prefs.getInt("theme_mode", 0)
-    val darkTheme = when (themeMode) {
+    val dynamicColor = themeState.dynamicColor
+    val darkTheme = when (themeState.themeMode) {
         1 -> false
         2 -> true
         else -> isSystemInDarkTheme()
     }
+    val palette = themeState.paletteStyle
+    val isMonochrome = palette == "Monochrome"
+    val isVibrant = palette == "Vibrant"
+    val baseColor = if (isMonochrome) {
+        if (darkTheme) androidx.compose.ui.graphics.Color(0xFF6E6E6E)
+        else androidx.compose.ui.graphics.Color(0xFF424242)
+    } else {
+        HomeAccentColors.getOrElse(themeState.accentColorIndex) { HomeAccentColors.first() }
+    }
     val colors = platformHomeColors(dynamicColor = dynamicColor, darkTheme = darkTheme).let { base ->
-        val palette = prefs.getString("palette_style", "Tonal Spot") ?: "Tonal Spot"
-        if (!dynamicColor && palette == "Monochrome") {
-            base.recolorPrimary(if (darkTheme) androidx.compose.ui.graphics.Color(0xFF6E6E6E) else androidx.compose.ui.graphics.Color(0xFF424242))
+        if (dynamicColor) {
+            base.applyDynamicHighContrast(darkTheme && themeState.highContrast)
         } else {
-            base
+            base.applyBlukeStyle(
+                baseColor = baseColor,
+                isVibrant = isVibrant,
+                isMonochrome = isMonochrome,
+                highContrast = themeState.highContrast,
+                dark = darkTheme,
+            )
         }
     }
     HomeSystemBarStyle(darkTheme)
@@ -123,13 +138,14 @@ fun HomeScreen(
                 .background(LocalHomeColors.current.background),
         ) {
             if (showSettings) {
-                SettingsHost(prefs = prefs, controller = controller, onClose = { showSettings = false })
+                SettingsHost(prefs = prefs, themeState = themeState, controller = controller, onClose = { showSettings = false })
             } else if (previewMode != null) {
                 // 未连接时的预览模式
                 InputModeScreen(
                     mode = previewMode ?: inputMode,
                     deviceName = "Preview",
                     isConnected = false,
+                    lockState = lockState,
                     hidController = controller.hidController,
                     keyClickPlayer = keyClickPlayer,
                     prefs = prefs,
@@ -147,6 +163,7 @@ fun HomeScreen(
                     mode = inputMode,
                     deviceName = uiState.connectedDeviceName() ?: "Disconnected",
                     isConnected = isConnected,
+                    lockState = lockState,
                     hidController = controller.hidController,
                     keyClickPlayer = keyClickPlayer,
                     prefs = prefs,
@@ -154,6 +171,12 @@ fun HomeScreen(
                     onDisconnect = {
                         // 点击 close 只是退出键盘页面，不断开蓝牙
                         inKeyboardMode = false
+                    },
+                    onReconnect = {
+                        // 按上次连接目标 ID 从已配对设备里找到并重连
+                        val targetId = uiState.connectionTargetId
+                        val device = uiState.bondedDevices.firstOrNull { it.id == targetId }
+                        if (device != null) controller.connect(device)
                     },
                 )
             } else {
@@ -171,6 +194,7 @@ fun HomeScreen(
                     },
                     onConnect = { controller.connect(it) },
                     onDisconnect = { controller.disconnect() },
+                    onRemoveBonded = { controller.removeBondedDevice(it) },
                     onLaunch = { mode ->
                         inputMode = mode
                         if (isConnected) {
@@ -180,6 +204,7 @@ fun HomeScreen(
                         }
                     },
                     onLeave = { controller.stopScan() },
+                    onEnableBluetooth = onEnableBluetooth,
                 )
             }
         }
@@ -194,8 +219,10 @@ private fun DeviceListScreen(
     onToggleScan: () -> Unit,
     onConnect: (com.app.keyboard.ble.model.BleDevice) -> Unit,
     onDisconnect: () -> Unit,
+    onRemoveBonded: (com.app.keyboard.ble.model.BleDevice) -> Unit,
     onLaunch: (InputMode) -> Unit,
     onLeave: () -> Unit,
+    onEnableBluetooth: (() -> Unit)? = null,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -247,15 +274,16 @@ private fun DeviceListScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.statusBars)
+                .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
                     top = 88.dp,
-                    bottom = 110.dp,
+                    bottom = 96.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            StatusCard(uiState = uiState, onToggleScan = onToggleScan)
+            StatusCard(uiState = uiState, onToggleScan = onToggleScan, onEnableBluetooth = onEnableBluetooth)
 
             // ACTIVE CONNECTION（有活动目标时置顶，独立全圆角卡片）
             activeTarget?.let { target ->
@@ -286,13 +314,17 @@ private fun DeviceListScreen(
                     if (pairedExpanded) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             idleBonded.forEachIndexed { index, device ->
-                                DeviceRow(
-                                    device = device,
-                                    connectionState = connState,
-                                    showMac = showMac,
-                                    shape = listShape(index, idleBonded.lastIndex),
-                                    onAction = { onConnect(device) },
-                                )
+                                SwipeToDeleteRow(
+                                    onDelete = { onRemoveBonded(device) },
+                                ) {
+                                    DeviceRow(
+                                        device = device,
+                                        connectionState = connState,
+                                        showMac = showMac,
+                                        shape = listShape(index, idleBonded.lastIndex),
+                                        onAction = { onConnect(device) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -375,7 +407,8 @@ private fun DeviceListScreen(
                         ),
                     ),
                 )
-                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 24.dp),
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -19,13 +19,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.keyboard.haptic.gated
@@ -61,11 +60,13 @@ fun InputModeScreen(
     mode: InputMode,
     deviceName: String,
     isConnected: Boolean,
+    lockState: com.app.keyboard.hid.HidLockState,
     hidController: HidInputController,
     keyClickPlayer: com.app.keyboard.sound.KeyClickPlayer,
     prefs: com.app.keyboard.prefs.AppPreferences,
     onModeChange: (InputMode) -> Unit,
     onDisconnect: () -> Unit,
+    onReconnect: (() -> Unit)? = null,
 ) {
     val soundEnabled = prefs.getBoolean("key_sound_enabled", true)
     var soundProfile by remember {
@@ -109,15 +110,13 @@ fun InputModeScreen(
     var capsLock by remember { mutableStateOf(false) }
     var numLock by remember { mutableStateOf(true) }
     var scrollLock by remember { mutableStateOf(false) }
-    val lockSync = prefs.getString("lock_sync_mode", "device") ?: "device"
+    var fnLocked by remember { mutableStateOf(false) }
+
+    // 三个锁灯本地立即翻灯（不等主机 LED 回报）。
     val toggleLock = { usage: Int ->
-        // 跟主机时，已连接就不在本地翻灯，等主机的 LED 回报。没连上或选了本机跟踪才翻。
-        if (!(isConnected && lockSync == "host")) {
-            when (usage) {
-                0x39 -> capsLock = !capsLock
-                0x53 -> numLock = !numLock
-                0x47 -> scrollLock = !scrollLock
-            }
+        when (usage) {
+            0x39 -> capsLock = !capsLock
+            0x53 -> numLock = !numLock
         }
     }
     val pulseLock = { usage: Int, toggle: () -> Unit ->
@@ -184,6 +183,7 @@ fun InputModeScreen(
             },
             onClose = onDisconnect,
             onCycleMode = cycleMode,
+            onReconnect = onReconnect,
             geometry = geometry,
             onCycleGeometry = {
                 val all = KeyboardGeometry.entries
@@ -207,10 +207,14 @@ fun InputModeScreen(
             },
             capsLock = capsLock,
             numLock = numLock,
-            scrollLock = scrollLock,
+            fnLocked = fnLocked,
             onCapsLock = { pulseLock(0x39) { toggleLock(0x39) } },
             onNumLock = { pulseLock(0x53) { toggleLock(0x53) } },
-            onScrollLock = { pulseLock(0x47) { toggleLock(0x47) } },
+            onToggleFn = {
+                fnLocked = !fnLocked
+                keyClickPlayer.playPress(0x39)
+                keyClickPlayer.playRelease(0x39)
+            },
         )
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -223,6 +227,7 @@ fun InputModeScreen(
                     capsLock = capsLock,
                     numLock = numLock,
                     scrollLock = scrollLock,
+                    fnLocked = fnLocked,
                     characterLayout = characterLayout,
                     onCharacterLayout = {
                         characterLayout = it
@@ -251,6 +256,7 @@ private fun ConnectionTopBar(
     onMuteChange: (Boolean) -> Unit,
     onClose: () -> Unit,
     onCycleMode: () -> Unit,
+    onReconnect: (() -> Unit)?,
     geometry: KeyboardGeometry,
     onCycleGeometry: () -> Unit,
     theme: KeyboardThemeDefinition,
@@ -259,10 +265,10 @@ private fun ConnectionTopBar(
     onCycleSound: () -> Unit,
     capsLock: Boolean,
     numLock: Boolean,
-    scrollLock: Boolean,
+    fnLocked: Boolean,
     onCapsLock: () -> Unit,
     onNumLock: () -> Unit,
-    onScrollLock: () -> Unit,
+    onToggleFn: () -> Unit,
 ) {
     var muted by remember { mutableStateOf(initialMuted) }
 
@@ -315,9 +321,21 @@ private fun ConnectionTopBar(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 100.dp),
             )
+
+            // Reconnect 按钮（仅未连接时显示）
+            if (!isConnected && onReconnect != null) {
+                FrostedPill(onClick = onReconnect) {
+                    Icon(
+                        HomeIcons.Refresh,
+                        contentDescription = "Reconnect",
+                        tint = Color.White,
+                        modifier = Modifier.size(10.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Reconnect", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
 
         // 右侧：锁灯面板 + 布局/声音/主题选择器 + 静音
@@ -337,7 +355,7 @@ private fun ConnectionTopBar(
             ) {
                 LockLed("CAPS", capsLock, onCapsLock)
                 LockLed("NUM", numLock, onNumLock)
-                LockLed("SCR", scrollLock, onScrollLock)
+                LockLed("FN", fnLocked, onToggleFn)
             }
 
             // 2. 布局选择器

@@ -85,6 +85,7 @@ enum class GamepadDpadMode {
         fun fromPreference(value: String?): GamepadDpadMode = when (value) {
             "android" -> ANDROID
             "web", "web_buttons" -> WEB
+            // "native_hat" 与历史值 "native" 都映射到 NATIVE
             else -> NATIVE
         }
     }

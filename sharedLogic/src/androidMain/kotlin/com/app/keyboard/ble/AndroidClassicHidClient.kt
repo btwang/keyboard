@@ -70,6 +70,9 @@ internal class AndroidClassicHidClient(
     private val _transportMessage = MutableStateFlow<String?>(null)
     val transportMessage: StateFlow<String?> = _transportMessage.asStateFlow()
 
+    private val _lockState = MutableStateFlow(com.app.keyboard.hid.HidLockState())
+    val lockState: StateFlow<com.app.keyboard.hid.HidLockState> = _lockState.asStateFlow()
+
     @SuppressLint("MissingPermission")
     fun connect(device: BleDevice) {
         if (!hasConnectPermission()) {
@@ -506,10 +509,32 @@ internal class AndroidClassicHidClient(
                 }
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     connectDeferred = null
+                    _lockState.value = com.app.keyboard.hid.HidLockState()
                     if (_connectionState.value !is BleConnectionState.Idle) {
                         _connectionState.value = BleConnectionState.Idle
                     }
                 }
+            }
+        }
+
+        override fun onInterruptData(device: BluetoothDevice, reportId: Byte, data: ByteArray) {
+            super.onInterruptData(device, reportId, data)
+            Log.d(TAG, "interruptData id=$reportId length=${data.size}")
+            if (reportId == REPORT_KEYBOARD.toByte()) {
+                com.app.keyboard.hid.HidLedReport.parse(data)?.let { _lockState.value = it }
+            }
+        }
+
+        override fun onSetReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray) {
+            super.onSetReport(device, type, id, data)
+            Log.d(TAG, "setReport type=$type id=$id length=${data.size}")
+            if (type == BluetoothHidDevice.REPORT_TYPE_OUTPUT && id == REPORT_KEYBOARD.toByte()) {
+                com.app.keyboard.hid.HidLedReport.parse(data)?.let { _lockState.value = it }
+            }
+            try {
+                hidDevice?.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS)
+            } catch (e: Exception) {
+                Log.e(TAG, "reportError failed: $e")
             }
         }
     }

@@ -42,6 +42,11 @@ object HomeIcons {
 
     val Play: ImageVector = materialIcon("PlayArrow", "M8 5v14l11-7z")
 
+    val Refresh: ImageVector = materialIcon(
+        "Refresh",
+        "M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
+    )
+
     val Close: ImageVector = materialIcon(
         "Close",
         "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
@@ -156,6 +161,11 @@ object HomeIcons {
         "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z",
     )
 
+    val ErrorOutline: ImageVector = materialIcon(
+        "ErrorOutline",
+        "M11 15h2v2h-2zm0-8h2v6h-2zm.99-5C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z",
+    )
+
     val Code: ImageVector = materialIcon(
         "Code",
         "M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4 1.4z",
@@ -264,6 +274,21 @@ object HomeIcons {
     val MoreVert: ImageVector = materialIcon(
         "MoreVert",
         "M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
+    )
+
+    val Search: ImageVector = materialIcon(
+        "Search",
+        "M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z",
+    )
+
+    val KeyboardArrowDown: ImageVector = materialIcon(
+        "KeyboardArrowDown",
+        "M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z",
+    )
+
+    val KeyboardArrowUp: ImageVector = materialIcon(
+        "KeyboardArrowUp",
+        "M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z",
     )
 
     val Delete: ImageVector = materialIcon(

@@ -26,6 +26,7 @@ fun KeyboardView(
     isNumLockActive: Boolean,
     isScrollLockActive: Boolean,
     isFnActive: Boolean = false,
+    isShiftHeld: Boolean = false,
     keySensitivity: Float = 0f,
     selectedStyleId: String? = null,
     onKeySelected: ((KeyLayoutInfo) -> Unit)? = null,
@@ -261,10 +262,9 @@ fun KeyboardView(
                     val keyColor = Color(keyStyle.backgroundArgb)
                     val legendColor = Color(keyStyle.legendArgb)
 
-                    val isPressed = activePressedKeys.contains(key.keyCode) || heldKeys.contains(key.keyCode)
+                    val isPressed = activePressedKeys.contains(key.keyCode)
 
-                    val isShiftActive = heldKeys.contains(0xE1) || heldKeys.contains(0xE5) ||
-                        activePressedKeys.contains(0xE1) || activePressedKeys.contains(0xE5)
+                    val isShiftActive = activePressedKeys.contains(0xE1) || activePressedKeys.contains(0xE5)
                     val isUppercase = isCapsLockActive xor isShiftActive
                     val isAlphabetic = key.legend.length == 1 && key.legend[0].isLetter()
                     val baseDisplayLegend = if (isAlphabetic) {

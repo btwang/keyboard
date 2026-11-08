@@ -3,12 +3,14 @@ package com.app.keyboard
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.bluetooth.BluetoothAdapter
 import android.content.IntentFilter
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -87,6 +89,7 @@ class MainActivity : ComponentActivity(), VolumeKeyActivity, BackKeyActivity {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         onBackPressedDispatcher.addCallback(this, backCallback)
         val controller = com.app.keyboard.ble.createAndroidDeviceSelectionController(applicationContext)
         val prefs = createAppPreferences(applicationContext)
@@ -108,17 +111,33 @@ class MainActivity : ComponentActivity(), VolumeKeyActivity, BackKeyActivity {
 
         setContent {
             var granted by remember { mutableStateOf(BlePermission.hasAll(this@MainActivity)) }
+            var hasSeenOnboarding by remember { mutableStateOf(prefs.getBoolean("has_seen_onboarding", false)) }
             val launcher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestMultiplePermissions(),
             ) { result ->
                 granted = BlePermission.areAllGranted(result)
             }
-            LaunchedEffect(Unit) {
-                if (!granted) launcher.launch(BlePermission.requiredPermissions)
-            }
-            if (granted) {
-                HomeScreen(controller = controller, prefs = prefs)
+
+            if (!hasSeenOnboarding) {
+                com.app.keyboard.home.OnboardingScreen(
+                    prefs = prefs,
+                    requestPermissions = { launcher.launch(BlePermission.requiredPermissions) },
+                    checkPermissions = { BlePermission.hasAll(this@MainActivity) },
+                    onComplete = { hasSeenOnboarding = true },
+                )
+            } else if (granted) {
+                val enableBtLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.StartActivityForResult(),
+                ) { }
+                HomeScreen(
+                    controller = controller,
+                    prefs = prefs,
+                    onEnableBluetooth = {
+                        enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                    },
+                )
             } else {
+                LaunchedEffect(Unit) { launcher.launch(BlePermission.requiredPermissions) }
                 PermissionGate(onRetry = { launcher.launch(BlePermission.requiredPermissions) })
             }
         }

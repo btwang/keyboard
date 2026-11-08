@@ -49,6 +49,9 @@ public class AndroidBleRepository(
     private val _transportMessage = MutableStateFlow<String?>(null)
     override val transportMessage: StateFlow<String?> = _transportMessage.asStateFlow()
 
+    private val _lockState = MutableStateFlow(com.app.keyboard.hid.HidLockState())
+    override val lockState: StateFlow<com.app.keyboard.hid.HidLockState> = _lockState.asStateFlow()
+
     init {
         refreshBondedDevices()
         // 合并两条传输的连接状态：collector 是 activeTransport 的唯一权威，
@@ -97,6 +100,16 @@ public class AndroidBleRepository(
                 ) {
                     _transportMessage.value = null
                 }
+            }
+        }
+        mergeScope.launch {
+            gattClient.lockState.collect { state ->
+                if (activeTransport == TRANSPORT_GATT) _lockState.value = state
+            }
+        }
+        mergeScope.launch {
+            classicHidClient.lockState.collect { state ->
+                if (activeTransport == TRANSPORT_CLASSIC) _lockState.value = state
             }
         }
     }
@@ -161,6 +174,9 @@ public class AndroidBleRepository(
         gattClient.close()
         classicHidClient.close()
     }
+
+    // Android 端通过 ACTION_REQUEST_ENABLE 弹窗，不需要系统 PowerAlert
+    override fun showPowerAlert() {}
 
     /**
      * 传输路由判据：仅纯 BLE 走 GATT，经典/双模走经典 HID；

@@ -1,13 +1,37 @@
 package com.app.keyboard
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.ComposeUIViewController
 import com.app.keyboard.ble.BleControllerFactory
 import com.app.keyboard.home.HomeScreen
+import com.app.keyboard.home.OnboardingScreen
 import com.app.keyboard.prefs.createAppPreferences
 
 actual fun getMainViewController(): Any = ComposeUIViewController {
     val controller = remember { BleControllerFactory.createDeviceSelectionController(null) }
     val prefs = remember { createAppPreferences(null) }
-    HomeScreen(controller = controller, prefs = prefs)
+    var hasSeenOnboarding by remember { mutableStateOf(prefs.getBoolean("has_seen_onboarding", false)) }
+
+    if (!hasSeenOnboarding) {
+        OnboardingScreen(
+            prefs = prefs,
+            requestPermissions = {
+                // iOS 蓝牙权限在 CBCentralManager init 时由系统弹窗
+            },
+            checkPermissions = { true },
+            onComplete = { hasSeenOnboarding = true },
+        )
+    } else {
+        HomeScreen(
+            controller = controller,
+            prefs = prefs,
+            onEnableBluetooth = {
+                // 触发系统蓝牙关闭弹窗，弹窗"设置"按钮直接进蓝牙设置
+                controller.repository.showPowerAlert()
+            },
+        )
+    }
 }

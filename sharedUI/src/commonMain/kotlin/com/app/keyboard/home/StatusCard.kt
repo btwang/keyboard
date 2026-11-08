@@ -40,6 +40,7 @@ class HomeColors(
     val onPrimary: Color,
     val primaryContainer: Color,
     val onPrimaryContainer: Color,
+    val secondary: Color,
     val secondaryContainer: Color,
     val onSecondaryContainer: Color,
     val tertiaryContainer: Color,
@@ -67,6 +68,7 @@ class HomeColors(
             onPrimary = Color.White,
             primaryContainer = Color(0xFF08265a),
             onPrimaryContainer = Color(0xFFd4e3ff),
+            secondary = Color(0xFFCCC2DC),
             secondaryContainer = Color(0xFF4A4458),
             onSecondaryContainer = Color(0xFFE8DEF8),
             tertiaryContainer = Color(0xFF5B4427),
@@ -89,6 +91,7 @@ class HomeColors(
             onPrimary = Color.White,
             primaryContainer = Color(0xFFD4E3FF),
             onPrimaryContainer = Color(0xFF001C3B),
+            secondary = Color(0xFF625B71),
             secondaryContainer = Color(0xFFE8DEF8),
             onSecondaryContainer = Color(0xFF1D192B),
             tertiaryContainer = Color(0xFFFFD8E4),
@@ -112,6 +115,7 @@ class HomeColors(
         onPrimary = onPrimary,
         primaryContainer = primary.copy(alpha = 0.35f),
         onPrimaryContainer = onPrimaryContainer,
+        secondary = secondary,
         secondaryContainer = secondaryContainer,
         onSecondaryContainer = onSecondaryContainer,
         tertiaryContainer = tertiaryContainer,
@@ -125,6 +129,76 @@ class HomeColors(
         errorContainer = errorContainer,
         onErrorContainer = onErrorContainer,
     )
+
+    /**
+     * 对齐 Bluke Theme.kt 的静态配色逻辑：用 [baseColor] 覆盖 primary 系，
+     * 按 palette（Vibrant/Monochrome）调整 secondary，按 highContrast 把
+     * 背景压成纯黑。[dark] 区分深浅色，alpha 与 Bluke 保持一致。
+     */
+    fun applyBlukeStyle(
+        baseColor: Color,
+        isVibrant: Boolean,
+        isMonochrome: Boolean,
+        highContrast: Boolean,
+        dark: Boolean,
+    ): HomeColors {
+        val newSecondary = when {
+            isVibrant -> if (dark) Color(0xFFE8DEF8) else Color(0xFF625B71)
+            isMonochrome -> if (dark) Color.LightGray else Color.DarkGray
+            else -> secondary
+        }
+        val newBackground = if (dark && highContrast) Color.Black else background
+        val newSurface = if (dark && highContrast) Color.Black else surface
+        val newSurfaceVariant =
+            if (dark && highContrast) Color(0xFF1C1C1E) else surfaceVariant
+        return HomeColors(
+            background = newBackground,
+            surface = newSurface,
+            surfaceVariant = newSurfaceVariant,
+            primary = baseColor,
+            onPrimary = onPrimary,
+            primaryContainer = baseColor.copy(alpha = if (dark) 0.3f else 0.2f),
+            onPrimaryContainer = baseColor.copy(alpha = 0.9f),
+            secondary = newSecondary,
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = onSecondaryContainer,
+            tertiaryContainer = tertiaryContainer,
+            onTertiaryContainer = onTertiaryContainer,
+            green = green,
+            onSurface = onSurface,
+            onSurfaceVariant = onSurfaceVariant,
+            outline = outline,
+            error = error,
+            onError = onError,
+            errorContainer = errorContainer,
+            onErrorContainer = onErrorContainer,
+        )
+    }
+
+    /** 动态颜色下的 high contrast：仅压黑背景/表面，对齐 Bluke。 */
+    fun applyDynamicHighContrast(highContrast: Boolean): HomeColors =
+        if (!highContrast) this else HomeColors(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceVariant = Color(0xFF1C1C1E),
+            primary = primary,
+            onPrimary = onPrimary,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = onPrimaryContainer,
+            secondary = secondary,
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = onSecondaryContainer,
+            tertiaryContainer = tertiaryContainer,
+            onTertiaryContainer = onTertiaryContainer,
+            green = green,
+            onSurface = onSurface,
+            onSurfaceVariant = onSurfaceVariant,
+            outline = outline,
+            error = error,
+            onError = onError,
+            errorContainer = errorContainer,
+            onErrorContainer = onErrorContainer,
+        )
 }
 
 /** 当前生效的配色（Android 动态色或静态默认）。 */
@@ -137,9 +211,12 @@ val LocalHomeColors = androidx.compose.runtime.staticCompositionLocalOf { HomeCo
 fun StatusCard(
     uiState: BleSelectionUiState,
     onToggleScan: () -> Unit,
+    onEnableBluetooth: (() -> Unit)? = null,
 ) {
     val isScanning = uiState.scanState is com.app.keyboard.ble.model.BleScanState.Scanning
     val isConnected = uiState.connectionState is com.app.keyboard.ble.model.BleConnectionState.Connected
+    val bluetoothOff = !uiState.isBluetoothEnabled && !isConnected
+    println("BLUKE: StatusCard bluetoothOff=$bluetoothOff isBtEnabled=${uiState.isBluetoothEnabled} isConnected=$isConnected onEnableBluetooth=${onEnableBluetooth != null}")
 
     Column(
         modifier = Modifier
@@ -204,6 +281,7 @@ fun StatusCard(
                     text = when {
                         isConnected -> "Connected"
                         isScanning -> "Scanning"
+                        bluetoothOff -> "Bluetooth Off"
                         uiState.isBluetoothEnabled -> "Ready"
                         else -> "Offline"
                     },
@@ -213,8 +291,41 @@ fun StatusCard(
                 )
             }
 
-            ScanButton(isScanning = isScanning, onClick = onToggleScan)
+            if (bluetoothOff && onEnableBluetooth != null) {
+                EnableBluetoothButton(onClick = onEnableBluetooth)
+            } else {
+                ScanButton(isScanning = isScanning, onClick = onToggleScan)
+            }
         }
+    }
+}
+
+@Composable
+private fun EnableBluetoothButton(onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(LocalHomeColors.current.tertiaryContainer)
+            .clickable {
+                println("BLUKE: EnableBluetoothButton onClick fired")
+                onClick()
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Icon(
+            HomeIcons.Bluetooth,
+            contentDescription = "Enable Bluetooth",
+            tint = LocalHomeColors.current.onTertiaryContainer,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            "Enable Bluetooth",
+            color = LocalHomeColors.current.onTertiaryContainer,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 

@@ -31,6 +31,9 @@ interface BleRepository {
     /** HID 发送/写入失败时的提示（由平台层设置，UI 通过 Controller 展示） */
     val transportMessage: StateFlow<String?>
 
+    /** 主机回送的键盘锁键（Caps/Num/Scroll）LED 状态 */
+    val lockState: StateFlow<com.app.keyboard.hid.HidLockState>
+
     /**
      * 开始扫描 BLE 外设。
      *
@@ -64,4 +67,10 @@ interface BleRepository {
 
     /** 释放资源，Activity / ViewController 销毁时调用 */
     fun close()
+
+    /**
+     * 触发系统蓝牙关闭弹窗（仅 iOS 有效）。
+     * 弹窗上的"设置"按钮直接打开蓝牙设置页面。
+     */
+    fun showPowerAlert()
 }

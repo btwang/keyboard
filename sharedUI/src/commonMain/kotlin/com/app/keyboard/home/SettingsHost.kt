@@ -32,6 +32,7 @@ enum class SettingsDestination(val title: String) {
     BEHAVIOR("Controls & connection"),
     HELP("Help & Guide"),
     ABOUT("About"),
+    LICENSES("Licenses"),
     DEVELOPER("Developer Options"),
     BLE_BENCH("BLE Stress Test"),
 }
@@ -44,6 +45,7 @@ enum class SettingsDestination(val title: String) {
 @Composable
 fun SettingsHost(
     prefs: AppPreferences,
+    themeState: HomeThemeState,
     controller: com.app.keyboard.ble.BleDeviceSelectionController,
     onClose: () -> Unit,
 ) {
@@ -95,9 +97,10 @@ fun SettingsHost(
                 )
                 SettingsDestination.LOOK_FEEL -> LookFeelScreen(
                     prefs = prefs,
+                    themeState = themeState,
                     onNavigate = { destination = it },
                 )
-                SettingsDestination.DARK_THEME -> DarkThemeScreen(prefs = prefs)
+                SettingsDestination.DARK_THEME -> DarkThemeScreen(themeState = themeState)
                 SettingsDestination.KEYBOARD -> KeyboardPrefScreen(
                     prefs = prefs,
                     onNavigate = { destination = it },
@@ -108,7 +111,11 @@ fun SettingsHost(
                 SettingsDestination.CONTROLLER -> ControllerPrefScreen(prefs = prefs)
                 SettingsDestination.BEHAVIOR -> BehaviorScreen(prefs = prefs)
                 SettingsDestination.HELP -> HelpGuideScreen()
-                SettingsDestination.ABOUT -> AboutScreen(prefs = prefs)
+                SettingsDestination.ABOUT -> AboutScreen(
+                    prefs = prefs,
+                    onNavigate = { destination = it },
+                )
+                SettingsDestination.LICENSES -> LicensesScreen()
                 SettingsDestination.DEVELOPER -> DeveloperScreen(
                     prefs = prefs,
                     onExit = { destination = SettingsDestination.ROOT },

@@ -14,4 +14,5 @@ interface IosBleNativeHandler {
     fun disconnect()
     fun sendData(data: ByteArray)
     fun close()
+    fun showPowerAlert()
 }

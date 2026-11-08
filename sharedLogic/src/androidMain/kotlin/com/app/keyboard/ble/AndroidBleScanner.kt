@@ -39,6 +39,7 @@ internal class AndroidBleScanner(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var scanTimeoutJob: Job? = null
     private var discoveryReceiverRegistered = false
+    private var pendingScanDurationMs: Long? = null
 
     private val bluetoothManager: BluetoothManager? =
         context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
@@ -59,7 +60,13 @@ internal class AndroidBleScanner(
             if (intent?.action == BluetoothAdapter.ACTION_STATE_CHANGED) {
                 val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
                 _isBluetoothEnabled.value = state == BluetoothAdapter.STATE_ON
-                if (state != BluetoothAdapter.STATE_ON) {
+                if (state == BluetoothAdapter.STATE_ON) {
+                    // 蓝牙刚开启：如果用户在就绪前点过扫描，自动开始
+                    pendingScanDurationMs?.let { duration ->
+                        pendingScanDurationMs = null
+                        scope.launch { startScan(duration) }
+                    }
+                } else {
                     stopScan()
                     _scannedDevices.value = emptyList()
                 }
@@ -86,11 +93,18 @@ internal class AndroidBleScanner(
             return
         }
         if (bluetoothAdapter?.isEnabled != true) {
-            _scanState.value = BleScanState.Failed("蓝牙未开启")
+            // 蓝牙未就绪：记住本次扫描请求，等 STATE_ON 广播自动开始
+            pendingScanDurationMs = durationMs
+            _scanState.value = BleScanState.Scanning
             return
         }
 
-        val scanner = bluetoothAdapter.bluetoothLeScanner
+        beginScan(durationMs)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun beginScan(durationMs: Long) {
+        val scanner = bluetoothAdapter?.bluetoothLeScanner
         if (scanner == null) {
             _scanState.value = BleScanState.Failed("当前设备不支持 BLE 扫描")
             return

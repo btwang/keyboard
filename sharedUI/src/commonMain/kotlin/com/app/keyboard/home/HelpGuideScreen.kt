@@ -67,7 +67,7 @@ fun HelpGuideScreen() {
             ),
         )
         StepSection(
-            icon = HomeIcons.Info,
+            icon = HomeIcons.ErrorOutline,
             title = "Controller and browser games",
             isWarning = true,
             steps = listOf(
@@ -82,8 +82,9 @@ fun HelpGuideScreen() {
             title = "Platform limitations",
             steps = listOf(
                 "Support depends on the phone firmware exposing Android's Bluetooth HID Device role.",
-                "Apple hosts may pair but can restrict composite keyboard, pointer, or gamepad functions.",
-                "Host audio routing prevention is a best-effort workaround for Linux.",
+                "Apple hosts may pair but can restrict composite keyboard, pointer, or gamepad functions; behavior varies by iOS/iPadOS release.",
+                "Host audio routing prevention is a best-effort workaround for Linux and may be undone by the host or phone firmware.",
+                "If Android repeatedly rejects HID registration, use Retry once. The incompatible-device screen appears only after the registration attempt ceiling.",
             ),
         )
         Spacer(Modifier.height(16.dp))

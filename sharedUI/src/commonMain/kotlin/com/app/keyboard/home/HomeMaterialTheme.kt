@@ -19,7 +19,7 @@ private fun homeColorScheme(colors: HomeColors, dark: Boolean): ColorScheme {
     onPrimary = colors.onPrimary,
     primaryContainer = colors.primaryContainer,
     onPrimaryContainer = colors.onPrimaryContainer,
-    secondary = colors.secondaryContainer,
+    secondary = colors.secondary,
     onSecondary = colors.onSecondaryContainer,
     secondaryContainer = colors.secondaryContainer,
     onSecondaryContainer = colors.onSecondaryContainer,

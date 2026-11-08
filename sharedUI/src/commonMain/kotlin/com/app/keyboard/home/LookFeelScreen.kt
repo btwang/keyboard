@@ -32,55 +32,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.app.keyboard.prefs.AppPreferences
 import kotlinx.coroutines.launch
 
-private val AccentColors = listOf(
-    Color(0xFF0A3D91), // Bluke Blue
-    Color(0xFFD32F2F), // Red
-    Color(0xFFC2185B), // Pink
-    Color(0xFF7B1FA2), // Purple
-    Color(0xFF512DA8), // Deep Purple
-    Color(0xFF303F9F), // Indigo
-    Color(0xFF1976D2), // Blue
-    Color(0xFF0288D1), // Light Blue
-    Color(0xFF0097A7), // Cyan
-    Color(0xFF00796B), // Teal
-    Color(0xFF388E3C), // Green
-    Color(0xFF689F38), // Light Green
-    Color(0xFFAFB42B), // Lime
-    Color(0xFFFBC02D), // Yellow
-    Color(0xFFFFA000), // Amber
-    Color(0xFFF57C00), // Orange
-    Color(0xFFE64A19), // Deep Orange
-    Color(0xFF5D4037), // Brown
-    Color(0xFF616161), // Grey
-    Color(0xFF455A64), // Blue Grey
-)
-
-private val PALETTE_STYLES = listOf(
-    "Tonal Spot", "Vibrant", "Expressive", "Rainbow",
-    "Fruit Salad", "Fidelity", "Content", "Neutral", "Monochrome",
-)
-
 @Composable
 fun LookFeelScreen(
     prefs: AppPreferences,
+    themeState: HomeThemeState,
     onNavigate: (SettingsDestination) -> Unit,
 ) {
-    val dynamicSupported = isDynamicColorSupported()
-    var dynamicColor by remember {
-        mutableStateOf(prefs.getBoolean("dynamic_color", dynamicSupported))
-    }
-    var accentColorIndex by remember {
-        mutableStateOf(prefs.getInt("accent_color_index", 0))
-    }
-    var paletteStyle by remember {
-        mutableStateOf(prefs.getString("palette_style", "Tonal Spot") ?: "Tonal Spot")
-    }
-    var themeMode by remember { mutableStateOf(prefs.getInt("theme_mode", 0)) }
+    val dynamicColor = themeState.dynamicColor
+    val accentColorIndex = themeState.accentColorIndex
+    val paletteStyle = themeState.paletteStyle
+    val themeMode = themeState.themeMode
+
     var haptics by remember {
         mutableStateOf(prefs.getBoolean("haptics_enabled", true))
     }
@@ -107,7 +73,7 @@ fun LookFeelScreen(
         )
 
         if (!dynamicColor) {
-            val pageCount = (AccentColors.size + 3) / 4
+            val pageCount = (HomeAccentColors.size + 3) / 4
             val pagerState = androidx.compose.foundation.pager.rememberPagerState(
                 initialPage = 0,
                 initialPageOffsetFraction = 0f,
@@ -131,8 +97,8 @@ fun LookFeelScreen(
                         val startIndex = page * 4
                         for (i in 0 until 4) {
                             val index = startIndex + i
-                            if (index < AccentColors.size) {
-                                val color = AccentColors[index]
+                            if (index < HomeAccentColors.size) {
+                                val color = HomeAccentColors[index]
                                 val isSelected = accentColorIndex == index
                                 Box(
                                     modifier = Modifier
@@ -140,8 +106,7 @@ fun LookFeelScreen(
                                         .clip(CircleShape)
                                         .background(color)
                                         .clickable {
-                                            accentColorIndex = index
-                                            prefs.putInt("accent_color_index", index)
+                                            themeState.updateAccentColorIndex(index)
                                         },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -214,10 +179,9 @@ fun LookFeelScreen(
                     action = {
                         Switch(
                             checked = dynamicColor,
-                            enabled = dynamicSupported,
+                            enabled = isDynamicColorSwitchEnabled(),
                             onCheckedChange = {
-                                dynamicColor = it
-                                prefs.putBoolean("dynamic_color", it)
+                                themeState.updateDynamicColor(it)
                             },
                         )
                     },
@@ -309,15 +273,14 @@ fun LookFeelScreen(
             title = { Text("Palette style") },
             text = {
                 Column {
-                    PALETTE_STYLES.forEach { option ->
+                    HomePaletteStyles.forEach { option ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 8.dp)
                                 .clickable {
-                                    paletteStyle = option
-                                    prefs.putString("palette_style", option)
+                                    themeState.updatePaletteStyle(option)
                                     paletteDialog = false
                                 },
                         ) {

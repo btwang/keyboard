@@ -23,6 +23,8 @@ class IosBleRepository(
     private val _connectionState = MutableStateFlow<BleConnectionState>(BleConnectionState.Idle)
     private val _transportMessage = MutableStateFlow<String?>(null)
 
+    private val _lockState = MutableStateFlow(com.app.keyboard.hid.HidLockState())
+
     private val userDefaults = NSUserDefaults.standardUserDefaults
 
     override val isBluetoothEnabled: StateFlow<Boolean> = _isBluetoothEnabled.asStateFlow()
@@ -31,6 +33,7 @@ class IosBleRepository(
     override val bondedDevices: StateFlow<List<BleDevice>> = _bondedDevices.asStateFlow()
     override val connectionState: StateFlow<BleConnectionState> = _connectionState.asStateFlow()
     override val transportMessage: StateFlow<String?> = _transportMessage.asStateFlow()
+    override val lockState: StateFlow<com.app.keyboard.hid.HidLockState> = _lockState.asStateFlow()
 
     init {
         loadBondedDevices()
@@ -59,6 +62,7 @@ class IosBleRepository(
         _transportMessage.value = null
     }
     override fun close() = nativeHandler.close()
+    override fun showPowerAlert() = nativeHandler.showPowerAlert()
 
     // region Swift BleManager 回调（同步 Kotlin 状态流）
 
@@ -81,7 +85,13 @@ class IosBleRepository(
         // 连接成功后，保存到 bonded devices
         if (state is BleConnectionState.Connected) {
             saveBondedDevice(state.device)
+        } else if (state is BleConnectionState.Idle) {
+            _lockState.value = com.app.keyboard.hid.HidLockState()
         }
+    }
+
+    fun notifyLockState(state: com.app.keyboard.hid.HidLockState) {
+        _lockState.value = state
     }
 
     fun notifyTransportMessage(message: String?) {

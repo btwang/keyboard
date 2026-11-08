@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,6 +45,7 @@ fun KeyboardModeContent(
     capsLock: Boolean = false,
     numLock: Boolean = true,
     scrollLock: Boolean = false,
+    fnLocked: Boolean = false,
     onToggleLock: (Int) -> Unit = {},
     characterLayout: KeyboardCharacterLayout = KeyboardCharacterLayout.US_QWERTY,
     onCharacterLayout: (KeyboardCharacterLayout) -> Unit = {},
@@ -55,8 +58,23 @@ fun KeyboardModeContent(
     var pendingLayout by remember { mutableStateOf<KeyboardCharacterLayout?>(null) }
     var showSwitcher by remember { mutableStateOf(false) }
     val shownLayout = pendingLayout ?: characterLayout
+    val activePressedKeys = remember { mutableStateListOf<Int>() }
+    // fnLocked 关闭时，释放所有正在路由的媒体键，避免粘键
+    LaunchedEffect(fnLocked) {
+        if (!fnLocked && fnRouted.isNotEmpty()) {
+            fnRouted.toList().forEach { routed ->
+                consumerControlForFnKey(routed)?.let {
+                    hidController.releaseRemote(byteArrayOf(it.code.toByte(), 0))
+                }
+            }
+            fnRouted.clear()
+        }
+    }
     DisposableEffect(hidController) {
-        onDispose { hidController.releaseKeyboard() }
+        onDispose {
+            hidController.releaseKeyboard()
+            activePressedKeys.clear()
+        }
     }
     Box(Modifier.fillMaxSize()) {
     KeyboardView(
@@ -64,12 +82,12 @@ fun KeyboardModeContent(
         theme = theme,
         characterLayout = shownLayout,
         keySensitivity = keySensitivity,
-        activePressedKeys = emptyList(),
+        activePressedKeys = activePressedKeys,
         isConnected = true,
         isCapsLockActive = capsLock,
         isNumLockActive = numLock,
         isScrollLockActive = scrollLock,
-        isFnActive = fnHeld,
+        isFnActive = fnHeld || fnLocked,
         onKeyPressChange = { usage, pressed ->
             fun commitLayout() {
                 if (spaceCycling || shiftHeld) return
@@ -77,6 +95,11 @@ fun KeyboardModeContent(
                 pendingLayout = null
                 showSwitcher = false
                 onCharacterLayout(next)
+            }
+            if (pressed) {
+                if (!activePressedKeys.contains(usage)) activePressedKeys.add(usage)
+            } else {
+                activePressedKeys.remove(usage)
             }
             if (usage == 0xE1 || usage == 0xE5) shiftHeld = pressed
             if (pressed) keyClickPlayer.playPress(usage) else keyClickPlayer.playRelease(usage)
@@ -105,7 +128,7 @@ fun KeyboardModeContent(
                 return@KeyboardView
             }
             val media = consumerControlForFnKey(usage)
-            if (pressed && fnHeld && media != null) {
+            if (pressed && (fnHeld || fnLocked) && media != null) {
                 if (!fnRouted.contains(usage)) {
                     fnRouted.add(usage)
                     hidController.pressRemote(byteArrayOf(media.code.toByte(), 0))

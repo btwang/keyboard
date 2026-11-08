@@ -8,10 +8,13 @@ import com.app.keyboard.hid.HidConstants
 import com.app.keyboard.hid.HidGamepadState
 import com.app.keyboard.hid.HidOutboundQueue
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import platform.CoreBluetooth.CBAdvertisementDataLocalNameKey
 import platform.CoreBluetooth.CBCharacteristic
+import platform.CoreBluetooth.CBCharacteristicPropertyIndicate
+import platform.CoreBluetooth.CBCharacteristicPropertyNotify
 import platform.CoreBluetooth.CBCharacteristicPropertyWrite
 import platform.CoreBluetooth.CBCharacteristicPropertyWriteWithoutResponse
 import platform.CoreBluetooth.CBCharacteristicWriteWithResponse
@@ -31,6 +34,7 @@ import platform.Foundation.NSMutableData
 import platform.Foundation.NSNumber
 import platform.Foundation.NSUUID
 import platform.Foundation.appendBytes
+import platform.posix.memcpy
 import platform.darwin.DISPATCH_TIME_NOW
 import platform.darwin.NSObject
 import platform.darwin.dispatch_after
@@ -58,6 +62,65 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
     private val delegate = CoreBleDelegate(this)
     private var centralManager: CBCentralManager? = null
 
+    // 监听 app 回到前台，主动刷新蓝牙状态（CBCentralManager 在后台可能不回调状态变化）
+    private val didBecomeActiveObserver = platform.Foundation.NSNotificationCenter.defaultCenter.addObserverForName(
+        name = platform.UIKit.UIApplicationDidBecomeActiveNotification,
+        `object` = null,
+        queue = null,
+    ) {
+        refreshBluetoothState()
+    }
+
+    // 监听 app 进入后台，停止轮询
+    private val didEnterBackgroundObserver = platform.Foundation.NSNotificationCenter.defaultCenter.addObserverForName(
+        name = platform.UIKit.UIApplicationDidEnterBackgroundNotification,
+        `object` = null,
+        queue = null,
+    ) {
+        pollingTimer?.invalidate()
+        pollingTimer = null
+    }
+
+    private var pollingTimer: platform.Foundation.NSTimer? = null
+    private var lastKnownEnabled: Boolean? = null
+
+    private fun startPolling() {
+        pollingTimer?.invalidate()
+        pollingTimer = platform.Foundation.NSTimer.scheduledTimerWithTimeInterval(
+            1.0,
+            repeats = true,
+        ) {
+            refreshBluetoothState()
+        }
+    }
+
+    private fun refreshBluetoothState() {
+        val cm = centralManager ?: return
+        if (!::repository.isInitialized) return
+        val enabled = cm.state == platform.CoreBluetooth.CBManagerStatePoweredOn
+        if (lastKnownEnabled != enabled) {
+            lastKnownEnabled = enabled
+            repository.notifyBluetoothEnabled(enabled)
+            if (!enabled) {
+                cm.stopScan()
+                peripheralMap.clear()
+                repository.notifyDevices(emptyList())
+                repository.notifyScanState(BleScanState.Idle)
+                // 蓝牙关闭时断开当前连接
+                val peripheral = activePeripheral
+                if (peripheral != null) {
+                    cm.cancelPeripheralConnection(peripheral)
+                }
+                resetSession()
+                repository.notifyConnectionState(BleConnectionState.Idle)
+            }
+        }
+    }
+
+    init {
+        startPolling()
+    }
+
     private val peripheralMap = mutableMapOf<String, CBPeripheral>()
     private var activePeripheral: CBPeripheral? = null
     private var connectedDevice: BleDevice? = null
@@ -66,6 +129,7 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
     private var connectWatchToken = 0
 
     private var writeCharacteristic: CBCharacteristic? = null
+    private var notifyCharacteristic: CBCharacteristic? = null
     private var writeWithoutResponse = false
     private var channelReady = false
 
@@ -81,6 +145,7 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
 
     private var scanDuration: Duration = Duration.ZERO
     private var scanMark: TimeSource.Monotonic.ValueTimeMark? = null
+    private var pendingScanDurationMs: Long? = null
 
     init {
         // 立即创建 CBCentralManager，让它异步上报状态，把 isBluetoothEnabled 置位；
@@ -95,11 +160,18 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         scanDuration = Duration.parse("${durationMs}ms")
         NSLog("BLEDBG startScan called, state=${cm.state}, durationMs=$durationMs")
         if (cm.state != CBManagerStatePoweredOn) {
-            NSLog("BLEDBG startScan aborted: not poweredOn (state=${cm.state})")
-            repository.notifyScanState(BleScanState.Failed("蓝牙未就绪，state=${cm.state}"))
+            // 蓝牙还在初始化或权限弹窗中：记住本次扫描请求，等 PoweredOn 回调自动开始
+            NSLog("BLEDBG startScan deferred: not poweredOn (state=${cm.state}), will auto-start when ready")
+            pendingScanDurationMs = durationMs
+            repository.notifyScanState(BleScanState.Scanning)
             return
         }
 
+        beginScan(durationMs)
+    }
+
+    private fun beginScan(durationMs: Long) {
+        val cm = ensureCentral()
         peripheralMap.clear()
         outbound.clear()
         isWriting = false
@@ -115,8 +187,6 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         repository.notifyScanState(BleScanState.Scanning)
 
         scanMark = TimeSource.Monotonic.markNow()
-        // 不允许重复上报：同一外设整次扫描只回调一次，RSSI 不反复变化，
-        // 避免控制器按 RSSI 排序导致列表不停闪烁重排。
         cm.scanForPeripheralsWithServices(
             serviceUUIDs = null,
             options = mapOf(CBCentralManagerScanOptionAllowDuplicatesKey to false),
@@ -135,6 +205,13 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
 
     override fun connect(device: BleDevice) {
         NSLog("BLEDBG connect called id=${device.id} name=${device.name}")
+        // 蓝牙未开启时不尝试连接
+        val cm = ensureCentral()
+        if (cm.state != platform.CoreBluetooth.CBManagerStatePoweredOn) {
+            NSLog("BLEDBG connect aborted: bluetooth not poweredOn (state=${cm.state})")
+            repository.notifyConnectionState(BleConnectionState.Failed(device, "蓝牙未开启"))
+            return
+        }
         var peripheral = peripheralMap[device.id]
         if (peripheral == null) {
             // 自动重连场景：外设不在扫描结果里，先按 identifier 从系统 retrieve
@@ -270,6 +347,20 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
             peripheralMap.clear()
             repository.notifyDevices(emptyList())
             repository.notifyScanState(BleScanState.Idle)
+            // 蓝牙关闭时断开当前连接
+            val peripheral = activePeripheral
+            if (peripheral != null) {
+                central.cancelPeripheralConnection(peripheral)
+            }
+            resetSession()
+            repository.notifyConnectionState(BleConnectionState.Idle)
+        } else {
+            // 蓝牙刚就绪：如果用户在就绪前点过扫描，自动开始
+            pendingScanDurationMs?.let { duration ->
+                pendingScanDurationMs = null
+                NSLog("BLEDBG auto-start pending scan after poweredOn")
+                beginScan(duration)
+            }
         }
     }
 
@@ -393,6 +484,7 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         }
         val chars = service.characteristics() ?: return
         if (findWritableCharacteristic(chars, preferBridge = isBridgeService(service))) {
+            enableNotifyIfPresent(peripheral)
             markChannelReady()
             return
         }
@@ -405,6 +497,7 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
                 return
             }
             if (findWritableCharacteristic(otherChars, preferBridge = isBridgeService(other))) {
+                enableNotifyIfPresent(peripheral)
                 markChannelReady()
                 return
             }
@@ -463,6 +556,21 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         return centralManager!!
     }
 
+    override fun showPowerAlert() {
+        NSLog("BLUKE: showPowerAlert called")
+        // 重新创建 CBCentralManager，带 ShowPowerAlertKey，系统检测到 PoweredOff 会弹窗
+        // 弹窗上的"设置"按钮直接打开蓝牙设置页面
+        centralManager = CBCentralManager(
+            delegate = delegate,
+            queue = null,
+            options = mapOf(
+                platform.CoreBluetooth.CBCentralManagerOptionShowPowerAlertKey to true,
+            ),
+        )
+        peripheralMap.clear()
+        activePeripheral = null
+    }
+
     private fun findWritableCharacteristic(chars: List<*>, preferBridge: Boolean): Boolean {
         val writable = chars.mapNotNull { it as? CBCharacteristic }.filter { characteristic ->
             val props = characteristic.properties
@@ -477,7 +585,39 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         writeCharacteristic = chosen
         writeWithoutResponse =
             chosen.properties and CBCharacteristicPropertyWriteWithoutResponse != 0uL
+        // 同时找一个可通知/指示特征，用于接收主机回送的 LED 报告。
+        notifyCharacteristic = chars.mapNotNull { it as? CBCharacteristic }.firstOrNull { c ->
+            c.properties and CBCharacteristicPropertyNotify != 0uL ||
+                c.properties and CBCharacteristicPropertyIndicate != 0uL
+        }
         return true
+    }
+
+    private fun enableNotifyIfPresent(peripheral: CBPeripheral) {
+        val characteristic = notifyCharacteristic ?: return
+        peripheral.setNotifyValue(true, characteristic)
+    }
+
+    /** 收到外设通知：解析主机 LED 报告并回流到仓库。 */
+    fun onDidUpdateValue(
+        peripheral: CBPeripheral,
+        characteristic: CBCharacteristic,
+        error: NSError?,
+    ) {
+        if (error != null) {
+            NSLog("BLEDBG didUpdateValue error=${error.localizedDescription}")
+            return
+        }
+        val value = characteristic.value ?: return
+        val bytes = ByteArray(value.length.toInt())
+        if (bytes.isNotEmpty()) {
+            bytes.usePinned { pinned ->
+                memcpy(pinned.addressOf(0), value.bytes, value.length)
+            }
+        }
+        com.app.keyboard.hid.HidLedReport.parse(bytes)?.let { state ->
+            repository.notifyLockState(state)
+        }
     }
 
     private fun isBridgeService(service: CBService): Boolean = isUuid(service.UUID, "ffe0")
@@ -678,6 +818,7 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         retryArmed = false
         settleArmed = false
         writeCharacteristic = null
+        notifyCharacteristic = null
         writeWithoutResponse = false
         channelReady = false
         activePeripheral = null
@@ -750,12 +891,22 @@ private class CoreBleDelegate(
         )
     }
 
+    @ObjCSignatureOverride
     override fun peripheral(
         peripheral: CBPeripheral,
         didWriteValueForCharacteristic: CBCharacteristic,
         error: NSError?,
     ) {
         outer.onWrite(peripheral, didWriteValueForCharacteristic, error)
+    }
+
+    @ObjCSignatureOverride
+    override fun peripheral(
+        peripheral: CBPeripheral,
+        didUpdateValueForCharacteristic: CBCharacteristic,
+        error: NSError?,
+    ) {
+        outer.onDidUpdateValue(peripheral, didUpdateValueForCharacteristic, error)
     }
 
     override fun peripheralIsReadyToSendWriteWithoutResponse(peripheral: CBPeripheral) {
