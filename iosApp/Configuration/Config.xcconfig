@@ -1,0 +1,12 @@
+TEAM_ID=
+
+PRODUCT_NAME=keyboard
+PRODUCT_BUNDLE_IDENTIFIER=com.app.keyboard.keyboard$(TEAM_ID)
+
+CURRENT_PROJECT_VERSION=1
+MARKETING_VERSION=1.0
+
+// SharedUI.framework（KMP embedAndSignAppleFrameworkForXcode 输出路径）。
+// SharedUI 为自包含静态库，已 api(projects.sharedLogic)，无需再链接 SharedLogic。
+FRAMEWORK_SEARCH_PATHS = $(inherited) $(SRCROOT)/../sharedUI/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+OTHER_LDFLAGS = $(inherited) -framework SharedUI

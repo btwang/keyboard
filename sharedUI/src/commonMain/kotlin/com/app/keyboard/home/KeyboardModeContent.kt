@@ -1,0 +1,146 @@
+package com.app.keyboard.home
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.app.keyboard.hid.HidInputController
+import com.app.keyboard.keyboard.KeyboardCharacterLayout
+import com.app.keyboard.keyboard.KeyboardGeometry
+import com.app.keyboard.keyboard.KeyboardLayouts
+import com.app.keyboard.keyboard.KeyboardThemeCatalog
+import com.app.keyboard.keyboard.KeyboardThemeDefinition
+import com.app.keyboard.keyboard.KeyboardView
+import com.app.keyboard.keyboard.consumerControlForFnKey
+
+/** 修饰键 HID usage → modifier bit */
+private fun modifierBit(usage: Int): Byte = when (usage) {
+    0xE0 -> 0x01.toByte()  // L Ctrl
+    0xE1 -> 0x02.toByte()  // L Shift
+    0xE2 -> 0x04.toByte()  // L Alt
+    0xE3 -> 0x08.toByte()  // L Win
+    0xE4 -> 0x10.toByte()  // R Ctrl
+    0xE5 -> 0x20.toByte()  // R Shift
+    0xE6 -> 0x40.toByte()  // R Alt
+    0xE7 -> 0x80.toByte()  // R Win
+    else -> 0.toByte()
+}
+
+@Composable
+fun KeyboardModeContent(
+    hidController: HidInputController,
+    keyClickPlayer: com.app.keyboard.sound.KeyClickPlayer,
+    geometry: KeyboardGeometry = KeyboardGeometry.COMPACT_75,
+    theme: KeyboardThemeDefinition = KeyboardThemeCatalog.defaultTheme,
+    capsLock: Boolean = false,
+    numLock: Boolean = true,
+    scrollLock: Boolean = false,
+    onToggleLock: (Int) -> Unit = {},
+    characterLayout: KeyboardCharacterLayout = KeyboardCharacterLayout.US_QWERTY,
+    onCharacterLayout: (KeyboardCharacterLayout) -> Unit = {},
+    keySensitivity: Float = 6f,
+) {
+    var fnHeld by remember { mutableStateOf(false) }
+    val fnRouted = remember { mutableListOf<Int>() }
+    var shiftHeld by remember { mutableStateOf(false) }
+    var spaceCycling by remember { mutableStateOf(false) }
+    var pendingLayout by remember { mutableStateOf<KeyboardCharacterLayout?>(null) }
+    var showSwitcher by remember { mutableStateOf(false) }
+    val shownLayout = pendingLayout ?: characterLayout
+    DisposableEffect(hidController) {
+        onDispose { hidController.releaseKeyboard() }
+    }
+    Box(Modifier.fillMaxSize()) {
+    KeyboardView(
+        geometry = geometry,
+        theme = theme,
+        characterLayout = shownLayout,
+        keySensitivity = keySensitivity,
+        activePressedKeys = emptyList(),
+        isConnected = true,
+        isCapsLockActive = capsLock,
+        isNumLockActive = numLock,
+        isScrollLockActive = scrollLock,
+        isFnActive = fnHeld,
+        onKeyPressChange = { usage, pressed ->
+            fun commitLayout() {
+                if (spaceCycling || shiftHeld) return
+                val next = pendingLayout ?: return
+                pendingLayout = null
+                showSwitcher = false
+                onCharacterLayout(next)
+            }
+            if (usage == 0xE1 || usage == 0xE5) shiftHeld = pressed
+            if (pressed) keyClickPlayer.playPress(usage) else keyClickPlayer.playRelease(usage)
+            if (usage == KeyboardLayouts.KEY_SPACE && pressed && shiftHeld && !spaceCycling) {
+                spaceCycling = true
+                pendingLayout = (pendingLayout ?: characterLayout).next()
+                showSwitcher = true
+                return@KeyboardView
+            }
+            if (usage == KeyboardLayouts.KEY_SPACE && !pressed && spaceCycling) {
+                spaceCycling = false
+                commitLayout()
+                return@KeyboardView
+            }
+            if ((usage == 0xE1 || usage == 0xE5) && !pressed) commitLayout()
+            if (usage == KeyboardLayouts.KEY_FN) {
+                fnHeld = pressed
+                if (!pressed) {
+                    fnRouted.toList().forEach { routed ->
+                        consumerControlForFnKey(routed)?.let {
+                            hidController.releaseRemote(byteArrayOf(it.code.toByte(), 0))
+                        }
+                    }
+                    fnRouted.clear()
+                }
+                return@KeyboardView
+            }
+            val media = consumerControlForFnKey(usage)
+            if (pressed && fnHeld && media != null) {
+                if (!fnRouted.contains(usage)) {
+                    fnRouted.add(usage)
+                    hidController.pressRemote(byteArrayOf(media.code.toByte(), 0))
+                }
+                return@KeyboardView
+            }
+            if (!pressed && fnRouted.remove(usage)) {
+                consumerControlForFnKey(usage)?.let {
+                    hidController.releaseRemote(byteArrayOf(it.code.toByte(), 0))
+                }
+                return@KeyboardView
+            }
+            if (pressed && (usage == 0x39 || usage == 0x53 || usage == 0x47)) onToggleLock(usage)
+            if (usage in 0xE0..0xE7) {
+                val bit = modifierBit(usage)
+                if (pressed) hidController.onModifierDown(bit)
+                else hidController.onModifierUp(bit)
+            } else {
+                val code = usage.toByte()
+                if (pressed) hidController.onKeyDown(code)
+                else hidController.onKeyUp(code)
+            }
+        },
+        onMouseMove = { dx, dy ->
+            // 键盘面滑动转鼠标，简单映射
+            val scale = 1.5f
+            val mx = (dx * scale).toInt().coerceIn(-127, 127)
+            val my = (dy * scale).toInt().coerceIn(-127, 127)
+            hidController.sendMouseReport(0, mx, my)
+        },
+    )
+    KeyboardLayoutSwitcherOverlay(
+        visible = showSwitcher,
+        selectedLayout = shownLayout,
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+    )
+    }
+}
