@@ -45,9 +45,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.keyboard.ble.BleDeviceSelectionController
 import com.app.keyboard.ble.model.BleConnectionState
+import com.app.keyboard.ble.model.BleDevice
 import com.app.keyboard.ble.model.connectedDeviceName
 import com.app.keyboard.hid.HidInputController
 import com.app.keyboard.prefs.PrefKeys
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 应用主界面（KMP 共享）。
@@ -76,6 +80,11 @@ fun HomeScreen(
     var showSettings by remember { mutableStateOf(false) }
     val keyClickPlayer = com.app.keyboard.sound.rememberKeyClickPlayer()
     val autoConnectAttempted = remember { mutableStateOf(false) }
+    // 启动自动连接成功后，需要自动进入键盘
+    var autoEnterOnConnect by remember { mutableStateOf(false) }
+    // 键盘页内断开后的重连阶段：NONE 正常 / AUTO 自动重连中 / MANUAL 超时等手动
+    var reconnectPhase by remember { mutableStateOf(ReconnectPhase.NONE) }
+    var reconnectSession by remember { mutableStateOf(0) }
 
     val connectedDevice = (uiState.connectionState as? BleConnectionState.Connected)?.device
     LaunchedEffect(connectedDevice?.id) {
@@ -83,16 +92,85 @@ fun HomeScreen(
         prefs.putString(PrefKeys.LAST_DEVICE_ID, device.id)
         prefs.putString(PrefKeys.LAST_DEVICE_NAME, device.name)
     }
-    LaunchedEffect(uiState.bondedDevices, uiState.connectionState, uiState.isBluetoothEnabled) {
+    // 启动后自动连接最后一次设备：凭保存的 id 直接发起，不依赖已配对列表
+    LaunchedEffect(uiState.isBluetoothEnabled) {
         if (autoConnectAttempted.value) return@LaunchedEffect
-        if (uiState.connectionState !is BleConnectionState.Idle) return@LaunchedEffect
         if (!uiState.isBluetoothEnabled) return@LaunchedEffect
-        if (uiState.bondedDevices.isEmpty()) return@LaunchedEffect
         autoConnectAttempted.value = true
         if (!prefs.getBoolean(PrefKeys.AUTO_CONNECT, true)) return@LaunchedEffect
         val lastId = prefs.getString(PrefKeys.LAST_DEVICE_ID, null) ?: return@LaunchedEffect
-        val target = uiState.bondedDevices.firstOrNull { it.id == lastId } ?: return@LaunchedEffect
-        controller.connect(target)
+        val lastName = prefs.getString(PrefKeys.LAST_DEVICE_NAME, null) ?: "Device"
+        autoEnterOnConnect = true
+        controller.connect(BleDevice(id = lastId, name = lastName, rssi = 0))
+    }
+    // 启动自动连接结果：成功直接进键盘，失败停留连接页
+    LaunchedEffect(uiState.connectionState) {
+        if (!autoEnterOnConnect) return@LaunchedEffect
+        when (uiState.connectionState) {
+            is BleConnectionState.Connected -> {
+                autoEnterOnConnect = false
+                inputMode = InputMode.KEYBOARD
+                inKeyboardMode = true
+            }
+            is BleConnectionState.Failed -> autoEnterOnConnect = false
+            else -> Unit
+        }
+    }
+
+    // 键盘页内意外断开：从正常阶段进入自动重连，开启一个新会话
+    LaunchedEffect(inKeyboardMode, isConnected) {
+        if (inKeyboardMode && !isConnected && reconnectPhase == ReconnectPhase.NONE) {
+            reconnectPhase = ReconnectPhase.AUTO
+            reconnectSession++
+        }
+    }
+    // 重连成功后回到正常阶段
+    LaunchedEffect(isConnected) {
+        if (isConnected && reconnectPhase != ReconnectPhase.NONE) {
+            reconnectPhase = ReconnectPhase.NONE
+        }
+    }
+    // 自动重连编排：硬性 60 秒总超时，时间一到无论平台连接是否阻塞都转手动 Reconnect
+    LaunchedEffect(reconnectSession) {
+        val mySession = reconnectSession
+        if (mySession == 0) return@LaunchedEffect
+        val targetId = prefs.getString(PrefKeys.LAST_DEVICE_ID, null)
+        if (targetId == null) {
+            if (reconnectSession == mySession) reconnectPhase = ReconnectPhase.MANUAL
+            return@LaunchedEffect
+        }
+        val target = BleDevice(
+            id = targetId,
+            name = prefs.getString(PrefKeys.LAST_DEVICE_NAME, null) ?: "Device",
+            rssi = 0,
+        )
+        var attempt = 0
+        var recovered = false
+        try {
+            withTimeoutOrNull(AUTO_RECONNECT_WINDOW_MS) {
+                while (inKeyboardMode) {
+                    controller.connect(target)
+                    // 等待本次连接终态：connect 同步已置 Connecting，直接失败则立即终态；
+                    // 单次尝试加 CAP 兜底，防止平台异常导致永久阻塞
+                    val terminal = withTimeoutOrNull(ATTEMPT_CAP_MS) {
+                        controller.repository.connectionState
+                            .first { it !is BleConnectionState.Connecting }
+                    }
+                    if (!inKeyboardMode) break
+                    if (terminal is BleConnectionState.Connected) {
+                        recovered = true
+                        break
+                    }
+                    attempt++
+                    delay(reconnectBackoffMs(attempt))
+                }
+            }
+        } finally {
+            // 仅当本协程仍是当前会话时才转手动，避免被新会话取消时覆盖其状态
+            if (!recovered && inKeyboardMode && reconnectSession == mySession) {
+                reconnectPhase = ReconnectPhase.MANUAL
+            }
+        }
     }
 
     // 横屏锁定：只有进入键盘模式或预览模式时才横屏，连接页面保持竖屏
@@ -161,7 +239,11 @@ fun HomeScreen(
                 // 键盘模式（已连接或断开后都停留在键盘页面，不自动退出）
                 InputModeScreen(
                     mode = inputMode,
-                    deviceName = uiState.connectedDeviceName() ?: "Disconnected",
+                    deviceName = when {
+                        isConnected -> uiState.connectedDeviceName() ?: "Connected"
+                        reconnectPhase == ReconnectPhase.AUTO -> "Reconnecting..."
+                        else -> "Disconnected"
+                    },
                     isConnected = isConnected,
                     lockState = lockState,
                     hidController = controller.hidController,
@@ -170,13 +252,17 @@ fun HomeScreen(
                     onModeChange = { inputMode = it },
                     onDisconnect = {
                         // 点击 close 只是退出键盘页面，不断开蓝牙
+                        reconnectPhase = ReconnectPhase.NONE
                         inKeyboardMode = false
                     },
-                    onReconnect = {
-                        // 按上次连接目标 ID 从已配对设备里找到并重连
-                        val targetId = uiState.connectionTargetId
-                        val device = uiState.bondedDevices.firstOrNull { it.id == targetId }
-                        if (device != null) controller.connect(device)
+                    onReconnect = if (isConnected) {
+                        null
+                    } else {
+                        // 断开后按钮立即显示：点击立即重新发起一轮自动重连
+                        {
+                            reconnectPhase = ReconnectPhase.AUTO
+                            reconnectSession++
+                        }
                     },
                 )
             } else {
@@ -480,4 +566,24 @@ private fun InputMode.launchLabel() = when (this) {
     InputMode.TOUCHPAD -> "Launch Touchpad"
     InputMode.GAMEPAD -> "Launch Gamepad"
     InputMode.MEDIA -> "Launch Multimedia"
+}
+
+/** 键盘页内断开后的重连阶段 */
+private enum class ReconnectPhase {
+    NONE,
+    AUTO,
+    MANUAL,
+}
+
+/** 自动重连总窗口：1 分钟 */
+private const val AUTO_RECONNECT_WINDOW_MS = 60_000L
+
+/** 单次连接尝试兜底：略大于平台内部最大预算（iOS 3×10s 看门狗 + 退避） */
+private const val ATTEMPT_CAP_MS = 35_000L
+
+/** 指数退避：1s、2s、4s、4s… */
+private fun reconnectBackoffMs(attempt: Int): Long = when {
+    attempt <= 1 -> 1_000L
+    attempt == 2 -> 2_000L
+    else -> 4_000L
 }

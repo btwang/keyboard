@@ -83,12 +83,17 @@ private class AndroidKeyClickPlayer(private val context: Context) : KeyClickPlay
 
     override fun playPress(usage: Int) {
         if (muted) return
-        play(soundId(usage, press = true))
+        // 优先用空格/回车/退格专用音；该样本在部分机型播放失败时回退通用音，保证不静音
+        val special = specialId(usage, press = true)
+        if (special > 0 && play(special)) return
+        pressGenericIds.randomOrNull()?.let { play(it) }
     }
 
     override fun playRelease(usage: Int) {
         if (muted) return
-        play(soundId(usage, press = false))
+        val special = specialId(usage, press = false)
+        if (special > 0 && play(special)) return
+        play(releaseGenericId)
     }
 
     override fun setMuted(muted: Boolean) {
@@ -101,20 +106,19 @@ private class AndroidKeyClickPlayer(private val context: Context) : KeyClickPlay
         loadProfile(profile)
     }
 
-    private fun soundId(usage: Int, press: Boolean): Int {
-        val special = when (usage) {
-            0x2C -> if (press) pressSpaceId else releaseSpaceId
-            0x28 -> if (press) pressEnterId else releaseEnterId
-            0x2A -> if (press) pressBackspaceId else releaseBackspaceId
-            else -> 0
-        }
-        if (special > 0) return special
-        return if (press) pressGenericIds.randomOrNull() ?: 0 else releaseGenericId
+    private fun specialId(usage: Int, press: Boolean): Int = when (usage) {
+        0x2C -> if (press) pressSpaceId else releaseSpaceId
+        0x28 -> if (press) pressEnterId else releaseEnterId
+        0x2A -> if (press) pressBackspaceId else releaseBackspaceId
+        else -> 0
     }
 
-    private fun play(id: Int) {
-        if (id <= 0) return
-        soundPool.play(id, 0.8f, 0.8f, 1, 0, 1f)
+    /** 播放指定样本，返回是否成功（SoundPool 对超短 mp3 可能返回 stream=0 表示失败） */
+    private fun play(id: Int): Boolean {
+        if (id <= 0) return false
+        val stream = soundPool.play(id, 0.8f, 0.8f, 1, 0, 1f)
+        if (stream == 0) android.util.Log.w("KeySound", "sample id=$id play failed, fallback to generic")
+        return stream != 0
     }
 
     fun release() {

@@ -499,8 +499,9 @@ public class AndroidBleGattClient(
             bluetoothGatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
         } catch (_: Exception) {
         }
+        // 不再周期性 reprioritize：每 20s 触发一次协商会与 CH572 拉锯，把 supervision timeout
+        // 反复拉到 5s，拖慢断开检测。仅在连接建立与实际写入恢复时请求 HIGH。
         mainHandler.removeCallbacks(reprioritizeRunnable)
-        mainHandler.postDelayed(reprioritizeRunnable, REPRIORITIZE_MS)
     }
 
     private fun publishTransportError(message: String) {
