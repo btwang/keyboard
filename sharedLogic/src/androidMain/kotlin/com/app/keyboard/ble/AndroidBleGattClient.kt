@@ -59,6 +59,8 @@ public class AndroidBleGattClient(
     private var inflightFrame: ByteArray? = null
     private var sendFailures = 0
     private var noResponseWrite = false
+    // 压测专用：强制走有应答写，以测量真实 GATT 往返确认延迟
+    @Volatile private var forceResponseWrite = false
     private var writeStartTime = 0L
     private var writeCount = 0
     private var lastBoostTime = 0L
@@ -306,6 +308,7 @@ public class AndroidBleGattClient(
 
         // ffe1 声明了无应答写就用它。有应答写要等回调，键鼠会卡成一顿一顿。
         val writeType = if (
+            !forceResponseWrite &&
             characteristic.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0
         ) {
             BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
@@ -696,50 +699,151 @@ public class AndroidBleGattClient(
         Thread {
             val rand = java.util.Random(42)
             var count = 0
-            var totalLatency = 0L
-            while (_benchmarkState.value.running) {
-                val seq = count % 256
-                // 随机选 2/4/8 字节
+
+            fun buildPacket(seq: Int): Pair<Int, ByteArray> {
                 val sizeChoices = intArrayOf(2, 4, 8)
                 val pktSize = sizeChoices[rand.nextInt(3)]
                 val pkt = ByteArray(pktSize).apply {
                     this[0] = seq.toByte()
-                    for (i in 1 until pktSize) {
-                        this[i] = rand.nextInt(256).toByte()
-                    }
+                    for (i in 1 until pktSize) this[i] = rand.nextInt(256).toByte()
                 }
-                val t1 = System.nanoTime()
-                sentSeqTimes[seq] = t1
-                sendData(pkt)
-                // WriteWithoutResponse 不用等 ACK，快速连发
-                if (!noResponseWrite) {
-                    var waitStart = System.currentTimeMillis()
-                    while (isWriting.get() && System.currentTimeMillis() - waitStart < 500) {
-                        Thread.sleep(1)
-                    }
-                } else {
-                    Thread.sleep(PACE_MS)
-                }
-                val t2 = System.nanoTime()
-                val latency = (t2 - t1) / 1_000_000
-                totalLatency += latency
-                count++
-
-                val logs = _benchmarkState.value.recentLogs
-                val hex = pkt.joinToString(" ") { "%02X".format(it) }
-                // 打 logcat 供 Mac 抓包按内容对齐
-                Log.i("BLE_BENCH", "SEND #%03d [%dB] %s".format(seq, pkt.size, hex))
-                val newLogs = (logs + "#%03d [%dB] %s (%dms)".format(seq, pkt.size, hex, latency))
-                    .takeLast(50)
-
-                _benchmarkState.value = _benchmarkState.value.copy(
-                    sentCount = count,
-                    avgLatencyMs = totalLatency.toDouble() / count,
-                    recentLogs = newLogs,
-                )
+                return pktSize to pkt
             }
-            Log.i("BLE_BENCH", "Benchmark 结束: ${_benchmarkState.value.sentCount} 包, E2E ACK: $e2eAckCount")
+
+            // 单阶段：forceResponse=true 走有应答写并等真实回调，false 走无应答固定节流
+            fun runPhase(forceResponse: Boolean, durationMs: Long, tag: String) {
+                forceResponseWrite = forceResponse
+                val samples = ArrayList<Pair<Int, Long>>()
+                val phaseStart = System.nanoTime()
+                val deadline = System.currentTimeMillis() + durationMs
+                var phaseCount = 0
+                var phaseTotal = 0L
+                while (_benchmarkState.value.running && System.currentTimeMillis() < deadline) {
+                    val seq = count % 256
+                    val (pktSize, pkt) = buildPacket(seq)
+                    val t1 = System.nanoTime()
+                    sentSeqTimes[seq] = t1
+                    sendData(pkt)
+                    if (forceResponse) {
+                        // 有应答：等到 onCharacteristicWrite 把 isWriting 清零，即真实 GATT 往返
+                        val waitStart = System.currentTimeMillis()
+                        while (isWriting.get() && System.currentTimeMillis() - waitStart < 500) {
+                            Thread.sleep(1)
+                        }
+                    } else {
+                        // 无应答：不回调，按固定节奏推进
+                        Thread.sleep(PACE_MS)
+                    }
+                    val t2 = System.nanoTime()
+                    val latency = (t2 - t1) / 1_000_000
+                    phaseTotal += latency
+                    samples.add(pktSize to latency)
+                    phaseCount++
+                    count++
+
+                    val hex = pkt.joinToString(" ") { "%02X".format(it) }
+                    Log.i("BLE_BENCH", "SEND[$tag] #%03d [%dB] %s".format(seq, pkt.size, hex))
+                    val newLogs = (_benchmarkState.value.recentLogs +
+                        "[$tag] #%03d [%dB] %dms".format(seq, pkt.size, latency)).takeLast(50)
+                    _benchmarkState.value = _benchmarkState.value.copy(
+                        sentCount = count,
+                        writeType = if (forceResponse) "WriteWithResponse" else "WriteWithoutResponse",
+                        avgLatencyMs = phaseTotal.toDouble() / phaseCount,
+                        recentLogs = newLogs,
+                    )
+                }
+                val elapsedSec = (System.nanoTime() - phaseStart) / 1_000_000_000.0
+                printBenchStats(samples, elapsedSec, !forceResponse, tag)
+            }
+
+            // 阶段0：低速确定性映射（2B/4B/8B 内容可识别，确认各长度走哪个 HID 端点）
+            runMapPhase(intervalMs = 300, durationMs = 12_000)
+            // 阶段1：无应答高速（极限吞吐/过载丢包）；阶段2：稳态低速率（真实透传延迟）
+            runPhase(forceResponse = false, durationMs = 12_000, tag = "NORESP")
+            runSteadyPhase(intervalMs = 50, durationMs = 12_000)
+            forceResponseWrite = false
+            Log.i("BLE_BENCH", "Benchmark 结束: 共 $count 包, E2E ACK: $e2eAckCount")
         }.start()
+    }
+
+    /**
+     * 确定性映射测试：低速、内容可识别，按 2B→4B→8B 循环发送，
+     * 每个包用固定填充模式，便于在 Mac 各 HID 端点核对长度→接口的对应关系。
+     */
+    private fun runMapPhase(intervalMs: Long, durationMs: Long) {
+        forceResponseWrite = false
+        val deadline = System.currentTimeMillis() + durationMs
+        var n = 0
+        while (_benchmarkState.value.running && System.currentTimeMillis() < deadline) {
+            val seq = n % 256
+            val pkt = when (n % 3) {
+                0 -> byteArrayOf(seq.toByte(), 0x80.toByte())
+                1 -> byteArrayOf(seq.toByte(), 0xA1.toByte(), 0xA2.toByte(), 0xA3.toByte())
+                else -> byteArrayOf(seq.toByte(), 0xB1.toByte(), 0xB2.toByte(), 0xB3.toByte(),
+                    0xB4.toByte(), 0xB5.toByte(), 0xB6.toByte(), 0xB7.toByte())
+            }
+            sendData(pkt)
+            val tag = "MAP${pkt.size}B"
+            val hex = pkt.joinToString(" ") { "%02X".format(it) }
+            Log.i("BLE_BENCH", "SEND[$tag] #%03d [%dB] %s".format(seq, pkt.size, hex))
+            n++
+            Thread.sleep(intervalMs)
+        }
+        Log.i("BLE_BENCH", "MAP 阶段完成: 发送 $n 包")
+    }
+
+    /**
+     * 稳态透传延迟：只发 2B 包，固定间隔低速发送，使 CH572 HID 转发不积压、不丢包，
+     * 此时端到端延迟才是真实的单包透传延迟（BLE 去程 + 固件处理 + USB HID 上报）。
+     */
+    private fun runSteadyPhase(intervalMs: Long, durationMs: Long) {
+        forceResponseWrite = false
+        // 等高速阶段的残留回调/缓冲排空
+        Thread.sleep(500)
+        val phaseStart = System.nanoTime()
+        val deadline = System.currentTimeMillis() + durationMs
+        var n = 0
+        while (_benchmarkState.value.running && System.currentTimeMillis() < deadline) {
+            val seq = n % 256
+            val pkt = byteArrayOf(seq.toByte(), (0x80 xor seq).toByte())
+            sendData(pkt)
+            val hex = pkt.joinToString(" ") { "%02X".format(it) }
+            Log.i("BLE_BENCH", "SEND[STEADY] #%03d [2B] %s".format(seq, hex))
+            n++
+            val newLogs = (_benchmarkState.value.recentLogs +
+                "[STEADY] #%03d [2B]".format(seq)).takeLast(50)
+            _benchmarkState.value = _benchmarkState.value.copy(
+                sentCount = _benchmarkState.value.sentCount + 1,
+                writeType = "Steady WriteWithoutResponse",
+                recentLogs = newLogs,
+            )
+            Thread.sleep(intervalMs)
+        }
+        val elapsedSec = (System.nanoTime() - phaseStart) / 1_000_000_000.0
+        Log.i("BLE_BENCH", "STEADY 阶段完成: 发送 $n 包, 用时 %.1fs".format(elapsedSec))
+    }
+
+    /** 压测延迟分布统计，结果打 logcat 供报告引用 */
+    private fun printBenchStats(
+        samples: List<Pair<Int, Long>>,
+        elapsedSec: Double,
+        noResponse: Boolean,
+        tag: String,
+    ) {
+        if (samples.isEmpty()) return
+        fun pct(sorted: List<Long>, p: Double): Long {
+            val idx = Math.ceil(p * sorted.size).toInt() - 1
+            return sorted[Math.max(0, Math.min(idx, sorted.size - 1))]
+        }
+        fun report(title: String, list: List<Long>) {
+            val s = list.sorted()
+            Log.i("BLE_BENCH", "STAT|$tag|$title|n=${s.size}|min=${s.first()}|p50=${pct(s, 0.50)}|p95=${pct(s, 0.95)}|p99=${pct(s, 0.99)}|max=${s.last()}|avg=${(s.average()).toInt()}")
+        }
+        Log.i("BLE_BENCH", "STAT|$tag|MODE|${if (noResponse) "WriteWithoutResponse" else "WriteWithResponse"}|elapsed=${(elapsedSec * 100).toInt() / 100.0}s|rate=${(samples.size / elapsedSec).toInt()}pkt/s")
+        report("ALL", samples.map { it.second })
+        samples.map { it.first }.distinct().sorted().forEach { size ->
+            report("${size}B", samples.filter { it.first == size }.map { it.second })
+        }
     }
 
     fun stopBenchmark() {
