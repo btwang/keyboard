@@ -167,21 +167,6 @@ fun AboutScreen(
                     .padding(horizontal = 24.dp, vertical = 12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .padding(end = 16.dp)
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(LocalHomeColors.current.secondaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            HomeIcons.Code,
-                            null,
-                            tint = LocalHomeColors.current.onSecondaryContainer,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             "Bluke",
@@ -195,12 +180,6 @@ fun AboutScreen(
                             color = LocalHomeColors.current.onSurfaceVariant,
                         )
                     }
-                    Icon(
-                        HomeIcons.ChevronRight,
-                        null,
-                        tint = LocalHomeColors.current.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
                 }
             }
         }

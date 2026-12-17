@@ -12,8 +12,12 @@ import platform.UIKit.UIApplication
 actual fun rememberOpenUrl(): (String) -> Unit = remember {
     { url: String ->
         val nsUrl = NSURL.URLWithString(url)
-        if (nsUrl != null && UIApplication.sharedApplication.canOpenURL(nsUrl)) {
-            UIApplication.sharedApplication.openURL(nsUrl)
+        if (nsUrl != null) {
+            UIApplication.sharedApplication.openURL(
+                url = nsUrl,
+                options = emptyMap<Any?, Any>(),
+                completionHandler = null,
+            )
         }
     }
 }
