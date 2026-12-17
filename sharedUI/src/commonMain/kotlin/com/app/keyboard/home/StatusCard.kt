@@ -160,7 +160,9 @@ class HomeColors(
             background = newBackground,
             surface = newSurface,
             surfaceVariant = newSurfaceVariant,
-            primary = baseColor,
+            // 深色下把强调色提亮一档：它同时用于分组标题、图标等前景元素，
+            // 原色（如默认深蓝）在近黑背景上几乎看不清。
+            primary = if (dark) lerp(baseColor, Color.White, 0.35f) else baseColor,
             onPrimary = onPrimary,
             primaryContainer = baseColor.copy(alpha = if (dark) 0.3f else 0.2f),
             // 深色下强调色本身偏暗（如默认深蓝），直接把 baseColor 当文字色会黑底黑字；
