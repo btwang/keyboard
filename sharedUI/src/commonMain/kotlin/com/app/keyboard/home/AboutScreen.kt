@@ -168,6 +168,9 @@ fun AboutScreen(
                         "作者 Arnav Kumar（@arnav-kr）· AGPL-3.0",
                         "by Arnav Kumar (@arnav-kr) · AGPL-3.0",
                     ),
+                    icon = {
+                        Icon(HomeIcons.Code, null, tint = LocalHomeColors.current.primary)
+                    },
                     onClick = { openUrl(UPSTREAM_URL) },
                 ),
             ),
