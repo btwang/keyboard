@@ -115,41 +115,6 @@ fun AboutScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = t("开发者", "Developer")) {
-            Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .padding(end = 16.dp)
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(LocalHomeColors.current.primary),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            HomeIcons.Code,
-                            null,
-                            tint = LocalHomeColors.current.onPrimary,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "xpwang",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = LocalHomeColors.current.onSurface,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "@btwang",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = LocalHomeColors.current.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-
         SettingsCardGroup(
             title = t("应用", "App"),
             items = listOf(
