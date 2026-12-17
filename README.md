@@ -1,5 +1,7 @@
 # Keyboard BLE（KMP）
 
+**中文** | [English](README.en.md)
+
 用 Kotlin Multiplatform 写的「手机变输入设备」App：把 Android / iOS 手机变成键盘、触控板、游戏手柄和多媒体遥控，用来操作电脑、电视、车机等主机。共享业务逻辑与 UI，双端各留一层薄壳。
 
 - **两种链路**：BLE + 专用 USB HID 接收器（双端可用）；经典蓝牙 HID 直连（仅 Android，无需接收器）
@@ -182,18 +184,16 @@ BLE 链路无需系统配对，连上接收器即可；经典 HID 链路需要�
 - iOS 后台行为受系统限制，长时间后台后可能需要重新扫描；
 - 代码未经人工逐行审阅，见下节「开发方式」。
 
-## 开发方式 / How it was built
+## 开发方式
 
 本项目的代码主要由 AI 编程助手（大语言模型代码生成）完成。代码未经人工逐行审阅，仅在 Android 与 iOS 真机上做过实际使用层面的功能验证。使用前请自行评估风险，不建议用于对可靠性、安全性有严格要求的场景。
-
-Most of the code in this project was written with an AI coding assistant. It has not been reviewed line by line by a human; it has only been validated functionally through real use on Android and iOS devices. Assess the risks yourself before using it, and avoid it for anything with strict reliability or security requirements.
 
 ## 反馈与贡献
 
 - 问题反馈、功能建议：<https://github.com/btwang/keyboard/issues>
 - 提交前请确保 `./gradlew :androidApp:assembleDebug` 能通过，并说明测试的机型与系统版本。
 
-## 许可 / License
+## 许可
 
 本项目以 **GNU Affero General Public License v3.0（AGPL-3.0）** 发布，全文见 [`LICENSE`](LICENSE)。
 
@@ -204,6 +204,4 @@ Most of the code in this project was written with an AI coding assistant. It has
 - 应用内「设置 → 关于 → 开源许可」内置了许可证全文，可离线查看
 - 隐私政策见 [`PRIVACY.md`](PRIVACY.md)
 
-This project is licensed under the GNU Affero General Public License v3.0.
-It is a derivative work of [Bluke](https://github.com/arnav-kr/Bluke) by Arnav
-Kumar; see [`NOTICE`](NOTICE) for provenance and the list of modifications.
+英文版说明见 [README.en.md](README.en.md)。
