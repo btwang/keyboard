@@ -160,13 +160,6 @@ fun AboutScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SocialChip(
-                        icon = HomeIcons.Code,
-                        label = t("GitHub", "GitHub"),
-                        containerColor = LocalHomeColors.current.secondaryContainer,
-                        contentColor = LocalHomeColors.current.onSecondaryContainer,
-                        onClick = { openUrl(GITHUB_URL) },
-                    )
-                    SocialChip(
                         icon = HomeIcons.BugReport,
                         label = t("问题反馈", "Issues"),
                         containerColor = LocalHomeColors.current.tertiaryContainer,
