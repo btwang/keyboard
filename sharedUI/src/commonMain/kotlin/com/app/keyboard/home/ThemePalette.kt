@@ -2,9 +2,9 @@ package com.app.keyboard.home
 
 import androidx.compose.ui.graphics.Color
 
-/** 可选强调色，顺序与 Bluke AccentColors 完全一致。 */
+/** 可选强调色，顺序与 旧版 AccentColors 完全一致。 */
 val HomeAccentColors = listOf(
-    Color(0xFF0A3D91), // Bluke Blue
+    Color(0xFF0A3D91), // 旧版 Blue
     Color(0xFFD32F2F), // Red
     Color(0xFFC2185B), // Pink
     Color(0xFF7B1FA2), // Purple

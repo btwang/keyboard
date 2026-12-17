@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import kotlin.random.Random
 
 /**
- * Android 按键音：加载 bluke 原始 mp3 音频资源，支持 12 种轴体切换。
+ * Android 按键音：加载内置 mp3 音频资源，支持 12 种轴体切换。
  */
 @Composable
 actual fun rememberKeyClickPlayer(): KeyClickPlayer {

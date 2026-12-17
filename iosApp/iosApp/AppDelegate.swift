@@ -8,7 +8,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         supportedInterfaceOrientationsFor window: UIWindow?
     ) -> UIInterfaceOrientationMask {
         let landscape = OrientationGate.shared.wantsLandscape
-        print("BlukeAppDelegate supportedOrientations landscape=\(landscape)")
+        print("KeyboardAppDelegate supportedOrientations landscape=\(landscape)")
         return landscape ? .landscape : .portrait
     }
 }

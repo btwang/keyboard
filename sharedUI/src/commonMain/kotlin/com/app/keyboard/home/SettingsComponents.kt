@@ -19,7 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** 对齐 bluke-main SettingsItemData。 */
+/** 对齐旧版：SettingsItemData。 */
 data class SettingsItemData(
     val title: String,
     val subtitle: String? = null,
@@ -29,7 +29,7 @@ data class SettingsItemData(
 )
 
 /**
- * 精确移植 bluke-main SettingsCardGroup：
+ * 重构自旧版：SettingsCardGroup：
  * 标题 bodyMedium/onSurface；各行 2dp 间距 + 28/4 分段圆角，拼成连续卡片；
  * 行内 padding h24/v20（无图标无副标题时 v12）。
  */
@@ -110,7 +110,7 @@ fun SettingsCardGroup(
     }
 }
 
-/** 精确移植 bluke-main SettingsGroup（单张全圆角卡片容器）。 */
+/** 重构自旧版：SettingsGroup（单张全圆角卡片容器）。 */
 @Composable
 fun SettingsGroup(
     title: String? = null,
@@ -142,7 +142,7 @@ fun SettingsGroup(
     }
 }
 
-/** 精确移植 bluke-main SettingsItem。 */
+/** 重构自旧版：SettingsItem。 */
 @Composable
 fun SettingsItem(
     title: String,

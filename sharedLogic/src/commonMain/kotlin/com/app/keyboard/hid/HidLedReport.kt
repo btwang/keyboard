@@ -3,7 +3,7 @@ package com.app.keyboard.hid
 /**
  * 解析主机回送的键盘 LED Output Report。
  *
- * 与原始 Bluke `BluetoothKeyboardManager.parseLedReport` 行为一致：
+ * 与原始 旧版 `BluetoothKeyboardManager.parseLedReport` 行为一致：
  * - 兼容首字节为 Report ID（1）的情况，此时取第二字节；否则取首字节。
  * - LED 位掩码：bit0 = NumLock、bit1 = CapsLock、bit2 = ScrollLock。
  */

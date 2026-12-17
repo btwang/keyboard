@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * 通用按住按钮（移植 bluke-main RemoteHoldButton）。
+ * 通用按住按钮（重构自旧版：RemoteHoldButton）。
  */
 @Composable
 fun HoldButton(

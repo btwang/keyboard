@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.app.keyboard.prefs.AppPreferences
 import com.app.keyboard.i18n.t
 
-private const val GITHUB_URL = "https://github.com/arnav-kr/Bluke"
-private const val EMAIL_URL = "mailto:bluke@arnv.dev"
+private const val GITHUB_URL = "https://github.com/btwang/keyboard"
+private const val UPSTREAM_URL = "https://github.com/arnav-kr/Bluke"
 
 @Composable
 fun AboutScreen(
@@ -102,17 +102,17 @@ fun AboutScreen(
                 onClick = { openUrl(GITHUB_URL) },
             )
             SocialChip(
-                icon = HomeIcons.Email,
-                label = t("邮件", "Email"),
+                icon = HomeIcons.BugReport,
+                label = t("问题反馈", "Issues"),
                 containerColor = LocalHomeColors.current.primaryContainer,
                 contentColor = LocalHomeColors.current.onPrimaryContainer,
-                onClick = { openUrl(EMAIL_URL) },
+                onClick = { openUrl("$GITHUB_URL/issues") },
             )
         }
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = t("开发者", "Developer")) {
+        SettingsGroup(title = t("原作者", "Original author")) {
             Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -158,17 +158,10 @@ fun AboutScreen(
                 ) {
                     SocialChip(
                         icon = HomeIcons.Code,
-                        label = t("GitHub", "GitHub"),
+                        label = t("原项目", "Upstream"),
                         containerColor = LocalHomeColors.current.secondaryContainer,
                         contentColor = LocalHomeColors.current.onSecondaryContainer,
-                        onClick = { openUrl("https://github.com/arnav-kr") },
-                    )
-                    SocialChip(
-                        icon = HomeIcons.Coffee,
-                        label = t("请我喝杯咖啡", "Buy Me a Coffee"),
-                        containerColor = LocalHomeColors.current.tertiaryContainer,
-                        contentColor = LocalHomeColors.current.onTertiaryContainer,
-                        onClick = { openUrl("https://buymeacoffee.com/arnavkr") },
+                        onClick = { openUrl(UPSTREAM_URL) },
                     )
                 }
             }

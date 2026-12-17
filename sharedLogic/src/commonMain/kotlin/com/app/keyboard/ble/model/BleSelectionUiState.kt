@@ -11,7 +11,7 @@ data class BleSelectionUiState(
     val devices: List<BleDevice> = emptyList(),
     val bondedDevices: List<BleDevice> = emptyList(),
     val connectionState: BleConnectionState = BleConnectionState.Idle,
-    /** 当前正在连接/已连接的目标设备 ID（对齐 bluke-main connectionTargetAddress） */
+    /** 当前正在连接/已连接的目标设备 ID（对齐旧版：connectionTargetAddress） */
     val connectionTargetId: String? = null,
     val statusMessage: String? = null,
     /** HID 发送/写入失败提示（键盘页 header 单独展示） */

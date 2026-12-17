@@ -28,10 +28,10 @@ import com.app.keyboard.ble.model.BleSelectionUiState
 import com.app.keyboard.i18n.t
 
 /**
- * bluke-main 深色配色。
+ * 旧版 深色配色。
  *
  * 默认值对齐 Theme.kt 静态 DarkColorScheme；Android 12+ 可通过
- * [platformHomeColors] 用 Material You 动态配色覆盖（与 bluke-main 行为一致）。
+ * [platformHomeColors] 用 Material You 动态配色覆盖（与 旧版 行为一致）。
  */
 class HomeColors(
     val background: Color,
@@ -132,11 +132,11 @@ class HomeColors(
     )
 
     /**
-     * 对齐 Bluke Theme.kt 的静态配色逻辑：用 [baseColor] 覆盖 primary 系，
+     * 对齐 旧版 Theme.kt 的静态配色逻辑：用 [baseColor] 覆盖 primary 系，
      * 按 palette（Vibrant/Monochrome）调整 secondary，按 highContrast 把
-     * 背景压成纯黑。[dark] 区分深浅色，alpha 与 Bluke 保持一致。
+     * 背景压成纯黑。[dark] 区分深浅色，alpha 与 旧版 保持一致。
      */
-    fun applyBlukeStyle(
+    fun applyAppStyle(
         baseColor: Color,
         isVibrant: Boolean,
         isMonochrome: Boolean,
@@ -176,7 +176,7 @@ class HomeColors(
         )
     }
 
-    /** 动态颜色下的 high contrast：仅压黑背景/表面，对齐 Bluke。 */
+    /** 动态颜色下的 high contrast：仅压黑背景/表面，对齐 旧版。 */
     fun applyDynamicHighContrast(highContrast: Boolean): HomeColors =
         if (!highContrast) this else HomeColors(
             background = Color.Black,
@@ -206,7 +206,7 @@ class HomeColors(
 val LocalHomeColors = androidx.compose.runtime.staticCompositionLocalOf { HomeColors.Default }
 
 /**
- * 顶部状态卡片（对齐 bluke-main StatusHeaderCard）。
+ * 顶部状态卡片（对齐旧版：StatusHeaderCard）。
  */
 @Composable
 fun StatusCard(

@@ -93,7 +93,7 @@ fun SoundPacksScreen(prefs: AppPreferences) {
         ) {
             item {
                 Text(
-                    t("为每次按键选择一个音效。导入的音效包与内置轴体音并列，可在键盘工具栏的轮换里切换。", "Choose one sound profile for every key press. Imported packs live beside Bluke's built-in switch sounds and can be reached by the keyboard toolbar cycle."),
+                    t("为每次按键选择一个音效。导入的音效包与内置轴体音并列，可在键盘工具栏的轮换里切换。", "Choose one sound profile for every key press. Imported packs live beside the built-in switch sounds and can be reached by the keyboard toolbar cycle."),
                     style = MaterialTheme.typography.bodyLarge,
                     color = LocalHomeColors.current.onSurfaceVariant,
                 )
@@ -232,7 +232,7 @@ fun SoundPacksScreen(prefs: AppPreferences) {
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(t("删除 ${pack.name}？", "Delete ${pack.name}?")) },
-            text = { Text(t("将从 Bluke 中移除这个导入的音效包，内置音效不受影响。", "This removes the imported pack from Bluke. Built-in sounds are not affected.")) },
+            text = { Text(t("将从本应用中移除这个导入的音效包，内置音效不受影响。", "This removes the imported pack from this app. Built-in sounds are not affected.")) },
             confirmButton = {
                 TextButton(onClick = {
                     val currentIds = customPacks.map { it.id }.toMutableList()

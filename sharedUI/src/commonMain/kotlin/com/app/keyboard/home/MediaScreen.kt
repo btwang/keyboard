@@ -99,7 +99,7 @@ private val mediaRows = listOf(
 )
 
 /**
- * 1:1 移植 bluke-main MediaPresentationView（横屏 LANDSCAPE）。
+ * 按旧版设计重写：MediaPresentationView（横屏 LANDSCAPE）。
  */
 @Composable
 fun MediaScreen(

@@ -58,7 +58,7 @@ open class BleDeviceSelectionController(
         val transportMessage: String?,
     )
 
-    /** 当前连接目标 ID（对齐 bluke-main connectionTargetAddress） */
+    /** 当前连接目标 ID（对齐旧版：connectionTargetAddress） */
     private val _connectionTargetId = MutableStateFlow<String?>(null)
 
     /** 桥接模式激活状态 */
@@ -153,7 +153,7 @@ open class BleDeviceSelectionController(
     /** 取消连接或断开已连接设备 */
     fun disconnect() {
         repository.disconnect()
-        // 主动断开后清除连接目标和桥接状态（对齐 bluke-main 行为）
+        // 主动断开后清除连接目标和桥接状态（对齐旧版：行为）
         _connectionTargetId.value = null
         _bridgeActive.value = false
     }

@@ -42,9 +42,9 @@ fun HelpGuideScreen() {
             title = t("连接新主机", "Connect a new host"),
             steps = listOf(
                 t("先让电脑、电视、平板或手机在各自的蓝牙设置里处于可被发现状态。", "Make the computer, TV, tablet, or phone visible in its Bluetooth settings."),
-                t("在应用里扫描，然后点击主机名称。", "Scan in Bluke and tap the host name."),
+                t("在应用里扫描，然后点击主机名称。", "Scan in this app and tap the host name."),
                 t("在两端确认配对弹窗。", "Accept the matching pairing prompt on both devices."),
-                t("等状态点变绿后再发送按键。", "Wait for Bluke's status dot to turn green before sending input."),
+                t("等状态点变绿后再发送按键。", "Wait for the status dot to turn green before sending input."),
             ),
         )
         StepSection(
@@ -52,9 +52,9 @@ fun HelpGuideScreen() {
             title = t("修复失效的配对", "Repair a stale pairing"),
             steps = listOf(
                 t("在本机蓝牙设置里忽略该主机。", "Forget the host in this phone's Bluetooth settings."),
-                t("在主机蓝牙设置里移除本应用或本机。", "Remove Bluke or this phone from the host's Bluetooth settings."),
-                t("两端各关开一次蓝牙，然后从本应用重新配对。", "Toggle Bluetooth on both sides, then pair again from Bluke."),
-                t("仅重装应用不会清除主机缓存的 HID 布局。", "Reinstalling Bluke alone does not clear the host's cached HID layout."),
+                t("在主机蓝牙设置里移除本应用或本机。", "Remove this app or this phone from the host's Bluetooth settings."),
+                t("两端各关开一次蓝牙，然后从本应用重新配对。", "Toggle Bluetooth on both sides, then pair again from this app."),
+                t("仅重装应用不会清除主机缓存的 HID 布局。", "Reinstalling this app alone does not clear the host's cached HID layout."),
             ),
         )
         StepSection(
@@ -75,7 +75,7 @@ fun HelpGuideScreen() {
                 t("Windows/Linux 游戏选「原生」，安卓游戏选「安卓」，浏览器游戏忽略方向键时选「网页」。", "Choose Native for Windows/Linux games, Android for Android games, or Web when a browser game ignores directions."),
                 t("点手柄模式按钮可在 原生 / 安卓 / 网页 之间轮换，长按可进入手柄兼容性设置。所有模式切换即时生效、无需重连。升级到共享手柄描述符后，请在两端各忽略设备并重新配对一次；之后切换模式不必再配对。", "Tap the controller mode button to cycle Native / Android / Web. Hold it to open Controller compatibility settings. All modes switch live without reconnecting. After updating to the shared controller descriptor, forget both devices and pair again once; subsequent mode switches need no re-pairing."),
                 t("在 Steam 中请在 Steam 输入里启用手柄，并用 Steam 的手柄测试或系统的手柄面板确认。", "For Steam, enable the controller in Steam Input and verify it in Steam's controller test or the operating system's game-controller panel."),
-                t("这是一块通用 HID 手柄，并非 Xbox XInput 设备。部分较新的 Windows 游戏在没有兼容层时只认 XInput。", "Bluke is a generic HID gamepad, not an Xbox XInput device. Some newer Windows games accept only XInput without a compatibility layer."),
+                t("这是一块通用 HID 手柄，并非 Xbox XInput 设备。部分较新的 Windows 游戏在没有兼容层时只认 XInput。", "This app presents a generic HID gamepad, not an Xbox XInput device. Some newer Windows games accept only XInput without a compatibility layer."),
             ),
         )
         StepSection(

@@ -16,7 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * 可折叠分区标题（对齐 bluke-main CollapsibleSectionHeader）：
+ * 可折叠分区标题（对齐旧版：CollapsibleSectionHeader）：
  * 左侧标题（bold primary），右侧计数 + 箭头。
  */
 @Composable

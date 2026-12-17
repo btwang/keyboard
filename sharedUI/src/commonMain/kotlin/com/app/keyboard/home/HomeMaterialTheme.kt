@@ -9,7 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 
 /**
  * 把 [HomeColors] 映射成 Material3 深色 ColorScheme，让 AlertDialog、Switch、
- * Slider、RadioButton、Dropdown、Divider 等默认组件也走深色（对齐 bluke-main
+ * Slider、RadioButton、Dropdown、Divider 等默认组件也走深色（对齐 旧版
  * MyApplicationTheme 包裹效果）。
  */
 private fun homeColorScheme(colors: HomeColors, dark: Boolean): ColorScheme {

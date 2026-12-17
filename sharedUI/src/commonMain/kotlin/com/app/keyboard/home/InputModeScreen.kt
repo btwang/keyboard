@@ -246,7 +246,7 @@ fun InputModeScreen(
 }
 
 /**
- * 磨砂玻璃顶部状态栏（对齐 bluke-main 38dp 设置条）。
+ * 磨砂玻璃顶部状态栏（对齐旧版：38dp 设置条）。
  */
 @Composable
 private fun ConnectionTopBar(

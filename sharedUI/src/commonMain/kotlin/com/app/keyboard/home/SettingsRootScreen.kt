@@ -29,7 +29,7 @@ import com.app.keyboard.prefs.AppPreferences
 import com.app.keyboard.prefs.PrefKeys
 
 /**
- * 顶层设置菜单，精确对齐 bluke-main SettingsActivity 的三组导航。
+ * 顶层设置菜单，对齐旧版设计：SettingsActivity 的三组导航。
  * 顶部新增「语言 / Language」一组，可在中英文之间即时切换。
  */
 @Composable

@@ -96,7 +96,7 @@ private fun axisValue(v: Float): Int =
     ((v.coerceIn(-1f, 1f) + 1f) * 32767.5f).roundToInt().coerceIn(0, 65535)
 
 /**
- * 1:1 移植 bluke-main GamepadView（NATIVE_HAT，运行态布局）。
+ * 按旧版设计重写：GamepadView（NATIVE_HAT，运行态布局）。
  */
 @Composable
 fun GamepadScreen(

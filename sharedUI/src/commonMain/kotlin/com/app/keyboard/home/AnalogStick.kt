@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * 模拟摇杆（移植 bluke-main GamepadAnalogStick）。
+ * 模拟摇杆（重构自旧版：GamepadAnalogStick）。
  * 输出归一化 -1..1；点击触发 onStickClick。
  */
 @Composable

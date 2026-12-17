@@ -1,5 +1,7 @@
 package com.app.keyboard.ble
 
+import com.app.keyboard.prefs.appPrefs
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -102,7 +104,7 @@ internal class AndroidClassicHidClient(
                     _connectionState.value = BleConnectionState.Failed(device, "配对失败或被拒绝，请重试")
                     return@launch
                 }
-                // 对齐原始 Bluke：单次 10 秒超时，最多 3 次，间隔 500ms 递增
+                // 对齐原始 旧版：单次 10 秒超时，最多 3 次，间隔 500ms 递增
                 var connected = false
                 var commandRejected = false
                 for (attempt in 1..CONNECT_MAX_ATTEMPTS) {
@@ -181,7 +183,7 @@ internal class AndroidClassicHidClient(
      */
     @SuppressLint("MissingPermission")
     private fun keepPhoneAudio(device: BluetoothDevice) {
-        val enabled = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val enabled = appPrefs(context)
             .getBoolean(PREF_DISCONNECT_AUDIO, false)
         if (!enabled || audioSweepAddress == device.address) return
         audioSweepAddress = device.address
@@ -360,7 +362,7 @@ internal class AndroidClassicHidClient(
             return false
         }
 
-        // 先清理可能残留的注册（对齐 bluke-main：registerApp 对残留 SDP 会同步返回 false），
+        // 先清理可能残留的注册（对齐 旧版：registerApp 对残留 SDP 会同步返回 false），
         // 再带退避重试。registerApp 一旦返回 true 立即停止重试。
         var accepted = false
         for (attempt in 0 until MAX_REGISTER_ATTEMPTS) {
@@ -550,8 +552,7 @@ internal class AndroidClassicHidClient(
 
     companion object {
         private const val TAG = "ClassicHid"
-        private const val PREFS_NAME = "bluke_prefs"
-        private const val PREF_DISCONNECT_AUDIO = "disconnect_audio_profiles"
+                private const val PREF_DISCONNECT_AUDIO = "disconnect_audio_profiles"
 
         private const val REPORT_KEYBOARD = 1
         private const val REPORT_MOUSE = 2
@@ -566,7 +567,7 @@ internal class AndroidClassicHidClient(
         private const val PROXY_TIMEOUT_MS = 8_000L
         private const val REGISTER_TIMEOUT_MS = 8_000L
         private const val BOND_TIMEOUT_MS = 30_000L
-        // 对齐原始 Bluke HidConnectionCoordinator：单次 10 秒、最多 3 次、间隔 500ms 递增
+        // 对齐原始 旧版 HidConnectionCoordinator：单次 10 秒、最多 3 次、间隔 500ms 递增
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val CONNECT_MAX_ATTEMPTS = 3
         private const val CONNECT_RETRY_DELAY_MS = 500L

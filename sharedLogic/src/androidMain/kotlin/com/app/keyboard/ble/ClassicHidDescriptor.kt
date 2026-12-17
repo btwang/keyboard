@@ -1,7 +1,7 @@
 package com.app.keyboard.ble
 
 /**
- * 复合 HID 描述符（移植自 bluke-main GamepadDescriptor.SHARED_HID_DESCRIPTOR）。
+ * 复合 HID 描述符（移植自 旧版 GamepadDescriptor.SHARED_HID_DESCRIPTOR）。
  *
  * 一个 SDP 注册同时暴露四类设备，Report ID 分配：
  * - 1 键盘（8 字节报告体：mod + reserved + 6 keycode）

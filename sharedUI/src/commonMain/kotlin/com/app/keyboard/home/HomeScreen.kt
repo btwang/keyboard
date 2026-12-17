@@ -207,7 +207,7 @@ fun HomeScreen(
         if (dynamicColor) {
             base.applyDynamicHighContrast(darkTheme && themeState.highContrast)
         } else {
-            base.applyBlukeStyle(
+            base.applyAppStyle(
                 baseColor = baseColor,
                 isVibrant = isVibrant,
                 isMonochrome = isMonochrome,
@@ -492,7 +492,7 @@ private fun DeviceListScreen(
             }
         }
 
-        // 固定顶部标题栏：Bluke + 设置齿轮
+        // 固定顶部标题栏：旧版 + 设置齿轮
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)

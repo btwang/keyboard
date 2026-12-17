@@ -18,7 +18,7 @@ object TouchpadGesturePolicy {
         elapsedSinceReleaseMillis in 0..DOUBLE_TAP_TIMEOUT_MILLIS
 }
 
-/** 延迟点击 / 点按拖拽序列（移植 bluke-main）。 */
+/** 延迟点击 / 点按拖拽序列（移植 旧版）。 */
 internal class TouchpadTapDragGesture(
     private val scope: CoroutineScope,
     private val sendButton: (Byte) -> Unit,

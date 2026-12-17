@@ -68,7 +68,7 @@ fun dpadMaskToHat(mask: Int): Int = when (mask and 0x0F) {
 }
 
 /**
- * 十字方向键（移植 bluke-main GamepadDpad）。
+ * 十字方向键（重构自旧版：GamepadDpad）。
  */
 @Composable
 fun Dpad(

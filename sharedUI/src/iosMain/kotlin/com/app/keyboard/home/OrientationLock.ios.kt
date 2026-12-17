@@ -32,14 +32,14 @@ private fun requestGeometry(landscape: Boolean) {
     } else {
         UIInterfaceOrientationMaskPortrait
     }
-    println("BlukeOrientation requestGeometry landscape=$landscape")
+    println("KeyboardOrientation requestGeometry landscape=$landscape")
     val windowScenes = UIApplication.sharedApplication.connectedScenes
         .mapNotNull { it as? UIWindowScene }
     val scene = windowScenes
         .firstOrNull { it.activationState == UISceneActivationStateForegroundActive }
         ?: windowScenes.firstOrNull()
     if (scene == null) {
-        println("BlukeOrientation no scene")
+        println("KeyboardOrientation no scene")
         return
     }
 
@@ -49,10 +49,10 @@ private fun requestGeometry(landscape: Boolean) {
         top = top?.presentedViewController
     }
     top?.setNeedsUpdateOfSupportedInterfaceOrientations()
-    println("BlukeOrientation topVC=${top?.let { it::class.simpleName }}")
+    println("KeyboardOrientation topVC=${top?.let { it::class.simpleName }}")
 
     val preferences = UIWindowSceneGeometryPreferencesIOS(interfaceOrientations = mask)
     scene.requestGeometryUpdateWithPreferences(preferences) { error ->
-        println("BlukeOrientation geometryUpdate error=$error")
+        println("KeyboardOrientation geometryUpdate error=$error")
     }
 }

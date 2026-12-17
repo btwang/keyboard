@@ -43,7 +43,7 @@ enum class SettingsDestination(private val zh: String, private val en: String) {
 }
 
 /**
- * 设置入口：LargeTopAppBar + 内部返回栈，精确对齐 bluke-main
+ * 设置入口：LargeTopAppBar + 内部返回栈，精确对齐 旧版
  * 各 Activity 的 LargeTopAppBar 折叠风格。
  */
 @OptIn(ExperimentalMaterial3Api::class)

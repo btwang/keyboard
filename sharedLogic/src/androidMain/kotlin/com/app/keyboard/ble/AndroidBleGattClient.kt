@@ -866,7 +866,7 @@ public class AndroidBleGattClient(
         private const val IDLE_RESUME_MS = 250L
         private const val PRIORITY_THROTTLE_MS = 2_000L
         private const val CONNECT_SETTLE_MS = 600L
-        // 对齐原始 Bluke HidConnectionCoordinator：单次 10 秒、最多 3 次、间隔 500ms 递增
+        // 对齐原始 旧版 HidConnectionCoordinator：单次 10 秒、最多 3 次、间隔 500ms 递增
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val CONNECT_RETRY_MAX = 3
         private const val CONNECT_RETRY_BASE_MS = 500L

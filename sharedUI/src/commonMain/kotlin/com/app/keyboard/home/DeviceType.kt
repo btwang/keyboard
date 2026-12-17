@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.app.keyboard.ble.model.BleDevice
 
 /**
- * 设备分类（对齐 bluke-main DeviceType），决定设备行图标与配色。
+ * 设备分类（对齐旧版：DeviceType），决定设备行图标与配色。
  */
 enum class DeviceType(
     val icon: ImageVector,
@@ -24,7 +24,7 @@ enum class DeviceType(
 }
 
 /**
- * 按设备名称关键字 + 蓝牙主设备类分类（对齐 bluke-main classifyDevice）。
+ * 按设备名称关键字 + 蓝牙主设备类分类（对齐旧版：classifyDevice）。
  * 共享层用整数常量判断 majorClass，避免直接依赖 android.bluetooth.BluetoothClass。
  */
 fun classifyDevice(device: BleDevice): DeviceType {

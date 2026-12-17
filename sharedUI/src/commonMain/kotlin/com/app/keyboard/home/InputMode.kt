@@ -1,7 +1,7 @@
 package com.app.keyboard.home
 
 /**
- * 输入模式（对齐 bluke-main）。
+ * 输入模式（对齐 旧版）。
  * iOS 只保留 BLE，经典蓝牙相关模式在平台层屏蔽。
  */
 enum class InputMode(

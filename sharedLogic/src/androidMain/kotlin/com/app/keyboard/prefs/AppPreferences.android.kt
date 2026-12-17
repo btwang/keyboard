@@ -3,11 +3,8 @@ package com.app.keyboard.prefs
 import android.content.Context
 import android.content.SharedPreferences
 
-private const val PREFS_NAME = "bluke_prefs"
-
 actual class AppPreferences(context: Context) {
-    private val sp: SharedPreferences =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val sp: SharedPreferences = appPrefs(context)
 
     actual fun getString(key: String, default: String?): String? = sp.getString(key, default)
 

@@ -90,7 +90,7 @@ internal fun nextSpeed(current: Float): Float =
     speedSteps.firstOrNull { it > current + 0.01f } ?: speedSteps.first()
 
 /**
- * 1:1 移植 bluke-main TouchpadView（自带设置栏 + 玻璃触摸板）。
+ * 按旧版设计重写：TouchpadView（自带设置栏 + 玻璃触摸板）。
  */
 @Composable
 fun TouchpadScreen(
@@ -174,7 +174,7 @@ fun TouchpadScreen(
                     )
                 }
 
-                // 右：各配置 pill（对齐 Bluke，wrap content 靠 SpaceBetween 贴右）。
+                // 右：各配置 pill（对齐 旧版，wrap content 靠 SpaceBetween 贴右）。
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

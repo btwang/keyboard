@@ -14,7 +14,7 @@ import platform.Foundation.NSBundle
 import platform.Foundation.NSURL
 
 /**
- * iOS 按键音：加载 bluke 原始 mp3 音频资源，支持多种轴体切换。
+ * iOS 按键音：加载内置 mp3 音频资源，支持多种轴体切换。
  *
  * 用 [AVAudioPlayer] 而不是 AudioServicesPlaySystemSound：
  * 后者只支持 caf/aif/wav，用 mp3 建 SystemSoundID 会失败，按键就完全没声。

@@ -10,7 +10,7 @@ plugins {
 kotlin {
 
     androidLibrary {
-        namespace = "com.arnv.bluke.sharedUI"
+        namespace = "com.xp.keyboard.sharedui"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 
