@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -162,7 +163,9 @@ class HomeColors(
             primary = baseColor,
             onPrimary = onPrimary,
             primaryContainer = baseColor.copy(alpha = if (dark) 0.3f else 0.2f),
-            onPrimaryContainer = baseColor.copy(alpha = 0.9f),
+            // 深色下强调色本身偏暗（如默认深蓝），直接把 baseColor 当文字色会黑底黑字；
+            // 往白色方向提亮，明亮度与 Android 动态配色下的观感一致。
+            onPrimaryContainer = if (dark) lerp(baseColor, Color.White, 0.7f) else baseColor.copy(alpha = 0.9f),
             secondary = newSecondary,
             secondaryContainer = secondaryContainer,
             onSecondaryContainer = onSecondaryContainer,
