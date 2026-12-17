@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.app.keyboard.keyboard.KeyboardGeometry
 import com.app.keyboard.prefs.AppPreferences
+import com.app.keyboard.i18n.t
 
 @Composable
 fun KeyboardLayoutsScreen(prefs: AppPreferences) {
@@ -51,7 +52,7 @@ fun KeyboardLayoutsScreen(prefs: AppPreferences) {
     ) {
         item {
             Text(
-                "Tap a layout to use it. Check the layouts included when tapping the keyboard toolbar button.",
+                t("点选一个布局即可使用。点击键盘工具栏按钮可勾选参与轮换的布局。", "Tap a layout to use it. Check the layouts included when tapping the keyboard toolbar button."),
                 style = MaterialTheme.typography.bodyLarge,
                 color = LocalHomeColors.current.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp),
@@ -100,14 +101,14 @@ fun KeyboardLayoutsScreen(prefs: AppPreferences) {
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            "Include in toolbar cycle",
+                            t("加入工具栏轮换", "Include in toolbar cycle"),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     if (active) {
                         Icon(
                             HomeIcons.Check,
-                            "Selected",
+                            t("已选中", "Selected"),
                             tint = LocalHomeColors.current.primary,
                         )
                     }

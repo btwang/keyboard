@@ -16,17 +16,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.app.keyboard.prefs.AppPreferences
+import com.app.keyboard.i18n.t
 
 @Composable
 fun BehaviorScreen(prefs: AppPreferences) {
     var autoConnect by remember {
         mutableStateOf(prefs.getBoolean("auto_connect", true))
     }
+    var autoScan by remember {
+        mutableStateOf(prefs.getBoolean(com.app.keyboard.prefs.PrefKeys.AUTO_SCAN, true))
+    }
     var hideUnknown by remember {
         mutableStateOf(prefs.getBoolean("hide_unknown", false))
     }
     var hideUnlikely by remember {
-        mutableStateOf(prefs.getBoolean("hide_unsupported", true))
+        mutableStateOf(prefs.getBoolean("hide_unsupported", false))
     }
     var showMac by remember {
         mutableStateOf(prefs.getBoolean("show_mac", false))
@@ -46,11 +50,11 @@ fun BehaviorScreen(prefs: AppPreferences) {
         Spacer(Modifier.height(8.dp))
 
         SettingsCardGroup(
-            title = "Behaviour",
+            title = t("行为", "Behaviour"),
             items = listOf(
                 SettingsItemData(
-                    title = "Reconnect on launch",
-                    subtitle = "Try the most recently connected host when Bluetooth is ready",
+                    title = t("启动时重连", "Reconnect on launch"),
+                    subtitle = t("蓝牙就绪时尝试连接最近使用的主机", "Try the most recently connected host when Bluetooth is ready"),
                     icon = {
                         Icon(
                             HomeIcons.BluetoothConnected,
@@ -66,8 +70,28 @@ fun BehaviorScreen(prefs: AppPreferences) {
                     },
                 ),
                 SettingsItemData(
-                    title = "Hide unnamed devices",
-                    subtitle = "Do not show scan results without a device name",
+                    title = t("自动扫描", "Auto scan"),
+                    subtitle = t(
+                        "进入设备页就自动开始扫描并列出结果，无需手动点「扫描」",
+                        "Start scanning and list results as soon as the device page opens, no need to tap Scan",
+                    ),
+                    icon = {
+                        Icon(
+                            HomeIcons.Bluetooth,
+                            null,
+                            tint = LocalHomeColors.current.primary,
+                        )
+                    },
+                    action = {
+                        Switch(autoScan, {
+                            autoScan = it
+                            prefs.putBoolean(com.app.keyboard.prefs.PrefKeys.AUTO_SCAN, it)
+                        })
+                    },
+                ),
+                SettingsItemData(
+                    title = t("隐藏无名设备", "Hide unnamed devices"),
+                    subtitle = t("不显示没有设备名称的扫描结果", "Do not show scan results without a device name"),
                     icon = {
                         Icon(
                             HomeIcons.Warning,
@@ -83,8 +107,8 @@ fun BehaviorScreen(prefs: AppPreferences) {
                     },
                 ),
                 SettingsItemData(
-                    title = "Hide unlikely hosts",
-                    subtitle = "Filter devices that do not appear able to accept input",
+                    title = t("隐藏不太可能的主机", "Hide unlikely hosts"),
+                    subtitle = t("过滤掉看起来无法接收输入的设备", "Filter devices that do not appear able to accept input"),
                     icon = {
                         Icon(
                             HomeIcons.FilterAltOff,
@@ -100,8 +124,8 @@ fun BehaviorScreen(prefs: AppPreferences) {
                     },
                 ),
                 SettingsItemData(
-                    title = "Show MAC addresses",
-                    subtitle = "Useful when similarly named Bluetooth devices are nearby",
+                    title = t("显示 MAC 地址", "Show MAC addresses"),
+                    subtitle = t("附近有同名蓝牙设备时很有用", "Useful when similarly named Bluetooth devices are nearby"),
                     icon = {
                         Icon(
                             HomeIcons.Fingerprint,
@@ -117,8 +141,8 @@ fun BehaviorScreen(prefs: AppPreferences) {
                     },
                 ),
                 SettingsItemData(
-                    title = "Keep audio on this phone",
-                    subtitle = "Best-effort workaround when a host takes over phone audio",
+                    title = t("音频保留在本机", "Keep audio on this phone"),
+                    subtitle = t("当主机接管手机音频时的尽力兼容处理", "Best-effort workaround when a host takes over phone audio"),
                     icon = {
                         Icon(
                             HomeIcons.MusicNote,
@@ -134,8 +158,8 @@ fun BehaviorScreen(prefs: AppPreferences) {
                     },
                 ),
                 SettingsItemData(
-                    title = "Volume buttons control host volume",
-                    subtitle = "Only while Multimedia is open",
+                    title = t("音量键控制主机音量", "Volume buttons control host volume"),
+                    subtitle = t("仅在多媒体页打开时", "Only while Multimedia is open"),
                     icon = {
                         Icon(
                             HomeIcons.VolumeUp,

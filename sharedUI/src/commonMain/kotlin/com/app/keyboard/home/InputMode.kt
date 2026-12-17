@@ -6,12 +6,15 @@ package com.app.keyboard.home
  */
 enum class InputMode(
     val id: Int,
-    val displayName: String,
+    private val zh: String,
+    private val en: String,
 ) {
-    KEYBOARD(0, "Keyboard"),
-    TOUCHPAD(1, "Touchpad"),
-    GAMEPAD(2, "Gamepad"),
-    MEDIA(4, "Multimedia");
+    KEYBOARD(0, "键盘", "Keyboard"),
+    TOUCHPAD(1, "触控板", "Touchpad"),
+    GAMEPAD(2, "手柄", "Gamepad"),
+    MEDIA(4, "多媒体", "Multimedia");
+
+    val displayName: String get() = com.app.keyboard.i18n.t(zh, en)
 
     companion object {
         fun fromId(id: Int): InputMode = entries.firstOrNull { it.id == id } ?: KEYBOARD

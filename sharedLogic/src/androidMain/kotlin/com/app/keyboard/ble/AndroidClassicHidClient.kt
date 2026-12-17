@@ -349,9 +349,9 @@ internal class AndroidClassicHidClient(
         registerDeferred = deferred
         val settings = try {
             BluetoothHidDeviceAppSdpSettings(
-                "Bluke",
+                "Keyboard",
                 "Wireless Controller Combo",
-                "Bluke",
+                "Keyboard",
                 BluetoothHidDevice.SUBCLASS1_COMBO,
                 ClassicHidDescriptor.bytes,
             )

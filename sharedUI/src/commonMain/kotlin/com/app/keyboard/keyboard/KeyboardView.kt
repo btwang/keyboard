@@ -105,6 +105,13 @@ fun KeyboardView(
                             val dragIsMouse = mutableSetOf<Long>()
                             val dragPending = mutableMapOf<Long, List<Int>>()
                             val dragCommitted = mutableSetOf<Long>()
+                            // 需要「按下即生效、抬手才松开」的长按键：鼠标左右键 ML/MR、Fn
+                            val dragHold = mutableSetOf<Long>()
+                            val HOLD_KEY_CODES = setOf(
+                                KeyboardLayouts.KEY_MOUSE_LEFT,
+                                KeyboardLayouts.KEY_MOUSE_RIGHT,
+                                KeyboardLayouts.KEY_FN,
+                            )
                             val dragDownMark = mutableMapOf<Long, kotlin.time.TimeMark>()
                             val timeSource = kotlin.time.TimeSource.Monotonic
                             val DRAG_THRESHOLD_PX = 10f
@@ -146,12 +153,28 @@ fun KeyboardView(
                                                 if (intersectedKeys.any { it in 0xE0..0xE7 }) {
                                                     dragCommitted.add(pid)
                                                 }
+                                                // 长按键一按下就提交，不等抬手，这样才能按住不放
+                                                if (intersectedKeys.any { it in HOLD_KEY_CODES }) {
+                                                    dragCommitted.add(pid)
+                                                    dragHold.add(pid)
+                                                }
                                             } else {
                                                 val startX = dragStartX[pid] ?: pos.x
                                                 val startY = dragStartY[pid] ?: pos.y
                                                 val totalDx = pos.x - startX
                                                 val totalDy = pos.y - startY
-                                                if (dragIsMouse.contains(pid)) {
+                                                if (dragHold.contains(pid)) {
+                                                    // 按住鼠标键 / Fn 时移动：照常发位移，但键不释放，实现「按住拖拽」
+                                                    val lastX = dragLastX[pid] ?: pos.x
+                                                    val lastY = dragLastY[pid] ?: pos.y
+                                                    val moveDx = pos.x - lastX
+                                                    val moveDy = pos.y - lastY
+                                                    if (kotlin.math.abs(moveDx) + kotlin.math.abs(moveDy) > 1f) {
+                                                        onMouseMove.invoke(moveDx, moveDy)
+                                                        dragLastX[pid] = pos.x
+                                                        dragLastY[pid] = pos.y
+                                                    }
+                                                } else if (dragIsMouse.contains(pid)) {
                                                     val lastX = dragLastX[pid] ?: pos.x
                                                     val lastY = dragLastY[pid] ?: pos.y
                                                     onMouseMove.invoke(pos.x - lastX, pos.y - lastY)
@@ -165,6 +188,7 @@ fun KeyboardView(
                                                     dragDownMark.remove(pid)
                                                     currentPointers.remove(pid)?.forEach { onKeyPressChange(it, false) }
                                                 } else if (dragCommitted.contains(pid) &&
+                                                    !dragHold.contains(pid) &&
                                                     kotlin.math.abs(totalDx) + kotlin.math.abs(totalDy) > 20f &&
                                                     (dragPending[pid] ?: emptyList()).none { it in 0xE0..0xE7 }) {
                                                     dragIsMouse.add(pid)
@@ -181,6 +205,7 @@ fun KeyboardView(
                                         }
 
                                         newPointerStates[pid] = when {
+                                            dragHold.contains(pid) -> dragPending[pid] ?: emptyList()
                                             dragIsMouse.contains(pid) -> emptyList()
                                             onMouseMove == null -> intersectedKeys
                                             dragCommitted.contains(pid) -> intersectedKeys
@@ -202,6 +227,7 @@ fun KeyboardView(
                                         dragLastX.remove(pid)
                                         dragLastY.remove(pid)
                                         dragIsMouse.remove(pid)
+                                        dragHold.remove(pid)
                                         dragPending.remove(pid)
                                         dragCommitted.remove(pid)
                                         dragDownMark.remove(pid)

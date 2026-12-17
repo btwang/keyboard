@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.keyboard.ble.model.BleConnectionState
 import com.app.keyboard.ble.model.BleDevice
+import com.app.keyboard.i18n.t
 
 @Composable
 fun DeviceRow(
@@ -158,7 +159,7 @@ fun DeviceRow(
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                if (isConnected) "Disconnect" else "Connect",
+                if (isConnected) t("断开", "Disconnect") else t("连接", "Connect"),
                 fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.labelLarge,
             )

@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.app.keyboard.prefs.AppPreferences
+import com.app.keyboard.i18n.t
 
 private const val DPAD_KEY = "gamepad_dpad_output_mode"
 
@@ -32,18 +33,18 @@ private data class DpadOption(
 private val DpadOptions = listOf(
     DpadOption(
         "native_hat",
-        "Native",
-        "Windows/Linux games · standard HID hat",
+        t("原生", "Native"),
+        t("Windows/Linux 游戏 · 标准 HID 十字键", "Windows/Linux games · standard HID hat"),
     ),
     DpadOption(
         "android",
-        "Android",
-        "Android games · Z/Rz right stick, Android buttons and HID hat. Switches live without reconnecting.",
+        t("安卓", "Android"),
+        t("安卓游戏 · Z/Rz 作右摇杆、安卓按键与 HID 十字键。切换即时生效，无需重连。", "Android games · Z/Rz right stick, Android buttons and HID hat. Switches live without reconnecting."),
     ),
     DpadOption(
         "web_buttons",
-        "Web",
-        "Browser games · D-pad buttons 12–15",
+        t("网页", "Web"),
+        t("浏览器游戏 · 十字键映射为 12–15 号按键", "Browser games · D-pad buttons 12–15"),
     ),
 )
 
@@ -63,10 +64,10 @@ fun ControllerPrefScreen(prefs: AppPreferences) {
         Spacer(Modifier.height(8.dp))
 
         SettingsCardGroup(
-            title = "Behaviour",
+            title = t("行为", "Behaviour"),
             items = listOf(
                 SettingsItemData(
-                    title = "Controller compatibility",
+                    title = t("手柄兼容性", "Controller compatibility"),
                     subtitle = current.description,
                     icon = {
                         Icon(
@@ -84,11 +85,11 @@ fun ControllerPrefScreen(prefs: AppPreferences) {
     if (dialog) {
         AlertDialog(
             onDismissRequest = { dialog = false },
-            title = { Text("Controller compatibility") },
+            title = { Text(t("手柄兼容性", "Controller compatibility")) },
             text = {
                 Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "Use Native for Windows/Linux games, Android for games on Android, or Web when a browser game ignores directions. All modes switch live without reconnecting. After updating to the shared controller descriptor, forget both devices and pair again once. Games may not support Share or touchpad-click.",
+                        t("Windows/Linux 游戏选「原生」，安卓游戏选「安卓」，浏览器游戏忽略方向键时选「网页」。所有模式即时切换、无需重连。升级到共享手柄描述符后，请在两端「忽略此设备」再重新配对一次。部分游戏可能不支持 Share 键或触控板点击。", "Use Native for Windows/Linux games, Android for games on Android, or Web when a browser game ignores directions. All modes switch live without reconnecting. After updating to the shared controller descriptor, forget both devices and pair again once. Games may not support Share or touchpad-click."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = LocalHomeColors.current.onSurfaceVariant,
                     )
@@ -117,7 +118,7 @@ fun ControllerPrefScreen(prefs: AppPreferences) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { dialog = false }) { Text("Cancel") }
+                TextButton(onClick = { dialog = false }) { Text(t("取消", "Cancel")) }
             },
         )
     }

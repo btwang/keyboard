@@ -139,7 +139,7 @@ fun LicensesScreen() {
                     Spacer(Modifier.width(16.dp))
                     Column {
                         Text(
-                            "Bluke",
+                            "Keyboard",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge,
                             color = LocalHomeColors.current.onPrimaryContainer,

@@ -47,6 +47,7 @@ import com.app.keyboard.keyboard.KeyboardKeyStyle
 import com.app.keyboard.keyboard.KeyboardThemeCatalog
 import com.app.keyboard.keyboard.KeyboardThemeDefinition
 import com.app.keyboard.prefs.AppPreferences
+import com.app.keyboard.i18n.t
 
 private val PRESET_COLORS = listOf(
     Color(0xFF1E1E20),
@@ -123,7 +124,7 @@ fun KeyboardThemesScreen(prefs: AppPreferences) {
     ) {
         item {
             Text(
-                "Choose a keyboard look. Layout and letter arrangement stay independent.",
+                t("选择键盘外观。布局与键位排列相互独立。", "Choose a keyboard look. Layout and letter arrangement stay independent."),
                 style = MaterialTheme.typography.bodyLarge,
                 color = LocalHomeColors.current.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp),
@@ -151,11 +152,11 @@ fun KeyboardThemesScreen(prefs: AppPreferences) {
                     horizontalAlignment = Alignment.Start,
                 ) {
                     Text(
-                        "Create from ${selectedTheme.name}",
+                        t("以 ${selectedTheme.name} 为基础创建", "Create from ${selectedTheme.name}"),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        "Makes an editable copy; the original theme stays unchanged",
+                        t("生成可编辑副本，原主题保持不变", "Makes an editable copy; the original theme stays unchanged"),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -165,7 +166,7 @@ fun KeyboardThemesScreen(prefs: AppPreferences) {
         if (customThemes.isNotEmpty()) {
             item {
                 Text(
-                    "Your themes",
+                    t("我的主题", "Your themes"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = LocalHomeColors.current.onSurface,
@@ -208,7 +209,7 @@ fun KeyboardThemesScreen(prefs: AppPreferences) {
 
         item {
             Text(
-                "Built-in themes",
+                t("内置主题", "Built-in themes"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = LocalHomeColors.current.onSurface,
@@ -252,8 +253,8 @@ fun KeyboardThemesScreen(prefs: AppPreferences) {
     pendingDelete?.let { theme ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete ${theme.name}?") },
-            text = { Text("This removes the custom keyboard theme. Built-in themes are not affected.") },
+            title = { Text(t("删除 ${theme.name}？", "Delete ${theme.name}?")) },
+            text = { Text(t("将删除这个自定义键盘主题，内置主题不受影响。", "This removes the custom keyboard theme. Built-in themes are not affected.")) },
             confirmButton = {
                 TextButton(onClick = {
                     val currentIds = customThemes.map { it.id }.toMutableList()
@@ -270,10 +271,10 @@ fun KeyboardThemesScreen(prefs: AppPreferences) {
                     cycleSelection = nextCycle
                     prefs.putString("cycle_keyboard_themes", nextCycle.joinToString(","))
                     pendingDelete = null
-                }) { Text("Delete") }
+                }) { Text(t("删除", "Delete")) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingDelete = null }) { Text(t("取消", "Cancel")) }
             },
         )
     }
@@ -324,7 +325,7 @@ private fun ThemeRow(
             if (onEdit != null || onDelete != null) {
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(HomeIcons.MoreVert, "More options")
+                        Icon(HomeIcons.MoreVert, t("更多操作", "More options"))
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
@@ -341,7 +342,7 @@ private fun ThemeRow(
                         }
                         if (onDelete != null) {
                             DropdownMenuItem(
-                                text = { Text("Delete") },
+                                text = { Text(t("删除", "Delete")) },
                                 onClick = {
                                     menuExpanded = false
                                     onDelete()
@@ -394,7 +395,7 @@ private fun ThemeEditor(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            "Theme details",
+            t("主题详情", "Theme details"),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
@@ -413,19 +414,19 @@ private fun ThemeEditor(
         )
 
         ColorEditRow("Plate / background", plateColor) { colorPickerTarget = { plateColor = it } }
-        ColorEditRow("Alpha key background", alphaBg) { colorPickerTarget = { alphaBg = it } }
-        ColorEditRow("Alpha key legend", alphaLegend) { colorPickerTarget = { alphaLegend = it } }
-        ColorEditRow("Modifier key background", modBg) { colorPickerTarget = { modBg = it } }
-        ColorEditRow("Modifier key legend", modLegend) { colorPickerTarget = { modLegend = it } }
-        ColorEditRow("Accent key background", accentBg) { colorPickerTarget = { accentBg = it } }
-        ColorEditRow("Accent key legend", accentLegend) { colorPickerTarget = { accentLegend = it } }
+        ColorEditRow(t("字母键背景", "Alpha key background"), alphaBg) { colorPickerTarget = { alphaBg = it } }
+        ColorEditRow(t("字母键字符", "Alpha key legend"), alphaLegend) { colorPickerTarget = { alphaLegend = it } }
+        ColorEditRow(t("修饰键背景", "Modifier key background"), modBg) { colorPickerTarget = { modBg = it } }
+        ColorEditRow(t("修饰键字符", "Modifier key legend"), modLegend) { colorPickerTarget = { modLegend = it } }
+        ColorEditRow(t("强调键背景", "Accent key background"), accentBg) { colorPickerTarget = { accentBg = it } }
+        ColorEditRow(t("强调键字符", "Accent key legend"), accentLegend) { colorPickerTarget = { accentLegend = it } }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             TextButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
-                Text("Cancel")
+                Text(t("取消", "Cancel"))
             }
             TextButton(
                 onClick = {
@@ -513,7 +514,7 @@ private fun ColorPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(t("取消", "Cancel")) }
         },
     )
 }

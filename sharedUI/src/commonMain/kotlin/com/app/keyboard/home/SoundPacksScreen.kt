@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.app.keyboard.prefs.AppPreferences
 import com.app.keyboard.sound.KeyClickProfile
+import com.app.keyboard.i18n.t
 
 data class CustomSoundPackInfo(
     val id: String,
@@ -92,7 +93,7 @@ fun SoundPacksScreen(prefs: AppPreferences) {
         ) {
             item {
                 Text(
-                    "Choose one sound profile for every key press. Imported packs live beside Bluke's built-in switch sounds and can be reached by the keyboard toolbar cycle.",
+                    t("为每次按键选择一个音效。导入的音效包与内置轴体音并列，可在键盘工具栏的轮换里切换。", "Choose one sound profile for every key press. Imported packs live beside Bluke's built-in switch sounds and can be reached by the keyboard toolbar cycle."),
                     style = MaterialTheme.typography.bodyLarge,
                     color = LocalHomeColors.current.onSurfaceVariant,
                 )
@@ -101,7 +102,7 @@ fun SoundPacksScreen(prefs: AppPreferences) {
             if (customPacks.isNotEmpty()) {
                 item {
                     Text(
-                        "Your packs",
+                        t("我的音效包", "Your packs"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = LocalHomeColors.current.onSurface,
@@ -111,7 +112,7 @@ fun SoundPacksScreen(prefs: AppPreferences) {
                     item {
                         SoundPackRow(
                             title = pack.name,
-                            subtitle = "Imported pack",
+                            subtitle = t("已导入音效包", "Imported pack"),
                             selected = selectedId == pack.id,
                             includedInCycle = pack.id in cycleSelection,
                             canRemoveFromCycle = cycleSelection.size > 1,
@@ -144,7 +145,7 @@ fun SoundPacksScreen(prefs: AppPreferences) {
 
             item {
                 Text(
-                    "Built-in sounds",
+                    t("内置音效", "Built-in sounds"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = LocalHomeColors.current.onSurface,
@@ -154,7 +155,7 @@ fun SoundPacksScreen(prefs: AppPreferences) {
                 item {
                     SoundPackRow(
                         title = profile.label,
-                        subtitle = "Include in toolbar cycle",
+                        subtitle = t("加入工具栏轮换", "Include in toolbar cycle"),
                         selected = selectedId == profile.name,
                         includedInCycle = profile.name in cycleSelection,
                         canRemoveFromCycle = cycleSelection.size > 1,
@@ -197,11 +198,11 @@ fun SoundPacksScreen(prefs: AppPreferences) {
                             // TODO: 实际的 zip 解析和导入逻辑
                             // 目前先创建一个占位条目
                             val newId = "custom_${customPacks.size + 1}"
-                            val newPack = CustomSoundPackInfo(newId, "Imported pack")
+                            val newPack = CustomSoundPackInfo(newId, t("已导入音效包", "Imported pack"))
                             val currentIds = customPacks.map { it.id }.toMutableList()
                             currentIds.add(newId)
                             prefs.putString("custom_sound_pack_ids", currentIds.joinToString(","))
-                            prefs.putString("soundpack_${newId}_name", "Imported pack")
+                            prefs.putString("soundpack_${newId}_name", t("已导入音效包", "Imported pack"))
                             customPacks = currentIds.map { id ->
                                 CustomSoundPackInfo(
                                     id = id,
@@ -223,15 +224,15 @@ fun SoundPacksScreen(prefs: AppPreferences) {
             icon = {
                 Icon(HomeIcons.Add, contentDescription = null)
             },
-            text = { Text(if (importing) "Importing…" else "Import pack") },
+            text = { Text(if (importing) t("导入中…", "Importing…") else t("导入音效包", "Import pack")) },
         )
     }
 
     pendingDelete?.let { pack ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete ${pack.name}?") },
-            text = { Text("This removes the imported pack from Bluke. Built-in sounds are not affected.") },
+            title = { Text(t("删除 ${pack.name}？", "Delete ${pack.name}?")) },
+            text = { Text(t("将从 Bluke 中移除这个导入的音效包，内置音效不受影响。", "This removes the imported pack from Bluke. Built-in sounds are not affected.")) },
             confirmButton = {
                 TextButton(onClick = {
                     val currentIds = customPacks.map { it.id }.toMutableList()
@@ -253,10 +254,10 @@ fun SoundPacksScreen(prefs: AppPreferences) {
                     cycleSelection = nextCycle
                     prefs.putString("cycle_key_sound_packs", nextCycle.joinToString(","))
                     pendingDelete = null
-                }) { Text("Delete") }
+                }) { Text(t("删除", "Delete")) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingDelete = null }) { Text(t("取消", "Cancel")) }
             },
         )
     }
@@ -315,7 +316,7 @@ private fun SoundPackRow(
             )
             if (onDelete != null) {
                 IconButton(onClick = onDelete) {
-                    Icon(HomeIcons.Close, "Delete")
+                    Icon(HomeIcons.Close, t("删除", "Delete"))
                 }
             }
         }

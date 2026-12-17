@@ -220,6 +220,8 @@ class HidInputController(
         keyCounts.fill(0)
         if (dirty) sendCurrentKeyboard()
         releaseRemote()
+        // 鼠标键（ML/MR）可能还按着，一并释放，避免主机端卡住左/右键
+        sendMouseReport(0, 0, 0)
     }
 
     private fun sendCurrentKeyboard() {

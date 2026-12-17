@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity(), VolumeKeyActivity, BackKeyActivity {
         val controller = com.app.keyboard.ble.createAndroidDeviceSelectionController(applicationContext)
         val prefs = createAppPreferences(applicationContext)
 
-        // 注册 benchmark 广播：adb shell am broadcast -a com.arnv.bluke.BENCH
+        // 注册 benchmark 广播：adb shell am broadcast -a com.xp.keyboard.BENCH
         val benchReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 Log.i("BLE_BENCH", "收到 benchmark 广播，开始测试...")
@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity(), VolumeKeyActivity, BackKeyActivity {
                 }
             }
         }
-        registerReceiver(benchReceiver, IntentFilter("com.arnv.bluke.BENCH"), Context.RECEIVER_NOT_EXPORTED)
+        registerReceiver(benchReceiver, IntentFilter("com.xp.keyboard.BENCH"), Context.RECEIVER_NOT_EXPORTED)
 
         setContent {
             var granted by remember { mutableStateOf(BlePermission.hasAll(this@MainActivity)) }

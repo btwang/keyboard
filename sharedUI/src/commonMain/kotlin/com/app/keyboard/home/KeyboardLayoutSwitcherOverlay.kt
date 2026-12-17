@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.keyboard.keyboard.KeyboardCharacterLayout
+import com.app.keyboard.i18n.t
 
 @Composable
 internal fun KeyboardLayoutSwitcherOverlay(
@@ -46,7 +47,7 @@ internal fun KeyboardLayoutSwitcherOverlay(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Typing layout",
+                    text = t("输入布局", "Typing layout"),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -73,7 +74,7 @@ internal fun KeyboardLayoutSwitcherOverlay(
                     }
                 }
                 Text(
-                    text = "Host input source: ${selectedLayout.hostLayoutName}",
+                    text = t("主机输入源：${selectedLayout.hostLayoutName}", "Host input source: ${selectedLayout.hostLayoutName}"),
                     fontSize = 9.sp,
                     color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.72f),
                 )

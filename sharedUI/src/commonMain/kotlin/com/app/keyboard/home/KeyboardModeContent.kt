@@ -59,6 +59,8 @@ fun KeyboardModeContent(
     var showSwitcher by remember { mutableStateOf(false) }
     val shownLayout = pendingLayout ?: characterLayout
     val activePressedKeys = remember { mutableStateListOf<Int>() }
+    // ML / MR 按住时保持的鼠标按键位（0x01 左键，0x02 右键），移动报文要带上它
+    var mouseButtonsHeld by remember { mutableStateOf(0) }
     // fnLocked 关闭时，释放所有正在路由的媒体键，避免粘键
     LaunchedEffect(fnLocked) {
         if (!fnLocked && fnRouted.isNotEmpty()) {
@@ -73,6 +75,8 @@ fun KeyboardModeContent(
     DisposableEffect(hidController) {
         onDispose {
             hidController.releaseKeyboard()
+            // 鼠标键的报文由 releaseKeyboard 统一发零释放，这里只清本地按住态
+            mouseButtonsHeld = 0
             activePressedKeys.clear()
         }
     }
@@ -127,6 +131,16 @@ fun KeyboardModeContent(
                 }
                 return@KeyboardView
             }
+            if (usage == KeyboardLayouts.KEY_MOUSE_LEFT || usage == KeyboardLayouts.KEY_MOUSE_RIGHT) {
+                // 底行 ML / MR 键：走 4 字节鼠标报文，按住保持、松开释放
+                val bit = if (usage == KeyboardLayouts.KEY_MOUSE_LEFT) 0x01 else 0x02
+                val next = if (pressed) mouseButtonsHeld or bit else mouseButtonsHeld and bit.inv()
+                if (next != mouseButtonsHeld) {
+                    mouseButtonsHeld = next
+                    hidController.sendMouseReport(next.toByte(), 0, 0)
+                }
+                return@KeyboardView
+            }
             val media = consumerControlForFnKey(usage)
             if (pressed && (fnHeld || fnLocked) && media != null) {
                 if (!fnRouted.contains(usage)) {
@@ -153,11 +167,11 @@ fun KeyboardModeContent(
             }
         },
         onMouseMove = { dx, dy ->
-            // 键盘面滑动转鼠标，简单映射
+            // 键盘面滑动转鼠标，简单映射；带上 ML/MR 按住的键位，拖动时才不会把按住态丢掉
             val scale = 1.5f
             val mx = (dx * scale).toInt().coerceIn(-127, 127)
             val my = (dy * scale).toInt().coerceIn(-127, 127)
-            hidController.sendMouseReport(0, mx, my)
+            hidController.sendMouseReport(mouseButtonsHeld.toByte(), mx, my)
         },
     )
     KeyboardLayoutSwitcherOverlay(

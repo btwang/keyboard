@@ -46,6 +46,7 @@ import com.app.keyboard.keyboard.KeyCap
 import com.app.keyboard.keyboard.KeyboardThemeCatalog
 import com.app.keyboard.prefs.AppPreferences
 import com.app.keyboard.prefs.PrefKeys
+import com.app.keyboard.i18n.t
 
 // 偏好键
 private const val PREF_VIBRATION = "touchpad_vibration_enabled"
@@ -54,17 +55,26 @@ private const val PREF_SCROLL_SENS = "touchpad_scroll_sensitivity"
 private const val PREF_MOD_POSITION = "touchpad_modifier_position"
 private const val PREF_BUTTON_MODE = "touchpad_button_mode"
 
-enum class TrackpadButtonMode(val displayName: String) {
-    CLICKPAD("Clickpad"),
-    TWO_BUTTONS("2-Button L/R"),
-    THREE_BUTTONS("3-Button L/M/R"),
+enum class TrackpadButtonMode(private val zh: String, private val en: String) {
+    CLICKPAD("整体点击", "Clickpad"),
+    TWO_BUTTONS("左右双键", "2-Button L/R"),
+    THREE_BUTTONS("左中右三键", "3-Button L/M/R"),
+    ;
+
+    val displayName: String get() = t(zh, en)
 }
 
-enum class TouchpadModifierPosition(val preferenceValue: String, val displayName: String) {
-    OFF("off", "Modifiers off"),
-    LEFT("left", "Modifiers left"),
-    RIGHT("right", "Modifiers right"),
+enum class TouchpadModifierPosition(
+    val preferenceValue: String,
+    private val zh: String,
+    private val en: String,
+) {
+    OFF("off", "不显示修饰键", "Modifiers off"),
+    LEFT("left", "修饰键在左", "Modifiers left"),
+    RIGHT("right", "修饰键在右", "Modifiers right"),
     ;
+
+    val displayName: String get() = t(zh, en)
 
     fun next(): TouchpadModifierPosition = entries[(ordinal + 1) % entries.size]
 
@@ -141,14 +151,14 @@ fun TouchpadScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Pill(onClick = onClose) {
-                        Icon(HomeIcons.Close, "Exit", tint = Color.White, modifier = Modifier.size(10.dp))
+                        Icon(HomeIcons.Close, t("退出", "Exit"), tint = Color.White, modifier = Modifier.size(10.dp))
                         Spacer(Modifier.width(4.dp))
-                        PillText("Close")
+                        PillText(t("关闭", "Close"))
                     }
                     Pill(onClick = onCycleMode) {
-                        Icon(HomeIcons.Mouse, "Switch Mode", tint = Color.White, modifier = Modifier.size(11.dp))
+                        Icon(HomeIcons.Mouse, t("切换模式", "Switch Mode"), tint = Color.White, modifier = Modifier.size(11.dp))
                         Spacer(Modifier.width(4.dp))
-                        PillText("Touchpad Mode")
+                        PillText(t("触控板模式", "Touchpad Mode"))
                     }
                     Box(
                         modifier = Modifier
@@ -174,7 +184,7 @@ fun TouchpadScreen(
                         prefs.putString(PREF_MOD_POSITION, modifierPosition.preferenceValue)
                         triggerVibration(15)
                     }) {
-                        Icon(HomeIcons.Keyboard, "Modifier key position", tint = Color.White, modifier = Modifier.size(12.dp))
+                        Icon(HomeIcons.Keyboard, t("修饰键位置", "Modifier key position"), tint = Color.White, modifier = Modifier.size(12.dp))
                         Spacer(Modifier.width(4.dp))
                         PillText(modifierPosition.displayName)
                     }
@@ -184,12 +194,12 @@ fun TouchpadScreen(
                     }) {
                         Icon(
                             HomeIcons.Dialpad,
-                            "LED Pad",
+                            t("数字键盘", "LED Pad"),
                             tint = Color.White,
                             modifier = Modifier.size(12.dp),
                         )
                         Spacer(Modifier.width(4.dp))
-                        PillText("Numpad")
+                        PillText(t("数字键盘", "Numpad"))
                     }
                     Pill(onClick = {
                         buttonMode = TrackpadButtonMode.entries[(buttonMode.ordinal + 1) % TrackpadButtonMode.entries.size]
@@ -199,7 +209,7 @@ fun TouchpadScreen(
                         )
                         triggerVibration(15)
                     }) {
-                        Icon(HomeIcons.Mouse, "Button Mode", tint = Color.White, modifier = Modifier.size(12.dp))
+                        Icon(HomeIcons.Mouse, t("按键模式", "Button Mode"), tint = Color.White, modifier = Modifier.size(12.dp))
                         Spacer(Modifier.width(4.dp))
                         PillText(buttonMode.displayName)
                     }
@@ -208,7 +218,7 @@ fun TouchpadScreen(
                         prefs.putFloat(PREF_SENSITIVITY, sensitivity)
                         triggerVibration(15)
                     }) {
-                        Icon(HomeIcons.Speed, "Sensitivity", tint = Color.White, modifier = Modifier.size(12.dp))
+                        Icon(HomeIcons.Speed, t("灵敏度", "Sensitivity"), tint = Color.White, modifier = Modifier.size(12.dp))
                         Spacer(Modifier.width(4.dp))
                         PillText("${sensitivity}x")
                     }
@@ -217,7 +227,7 @@ fun TouchpadScreen(
                         prefs.putFloat(PREF_SCROLL_SENS, scrollSensitivity)
                         triggerVibration(15)
                     }) {
-                        Icon(HomeIcons.KeyboardDoubleArrowUp, "Scroll Speed", tint = Color.White, modifier = Modifier.size(12.dp))
+                        Icon(HomeIcons.KeyboardDoubleArrowUp, t("滚动速度", "Scroll Speed"), tint = Color.White, modifier = Modifier.size(12.dp))
                         Spacer(Modifier.width(4.dp))
                         PillText("${scrollSensitivity}x")
                     }
@@ -235,7 +245,7 @@ fun TouchpadScreen(
                     ) {
                         Icon(
                             if (vibrationEnabled) HomeIcons.Vibration else HomeIcons.VibrationOff,
-                            "Haptics Vibration",
+                            t("触感振动", "Haptics Vibration"),
                             tint = Color.White,
                             modifier = Modifier.size(12.dp),
                         )

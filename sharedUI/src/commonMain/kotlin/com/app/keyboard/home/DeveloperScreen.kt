@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.app.keyboard.prefs.AppPreferences
+import com.app.keyboard.i18n.t
 
 @Composable
 fun DeveloperScreen(
@@ -54,16 +55,16 @@ fun DeveloperScreen(
     var logsDialog by remember { mutableStateOf(false) }
 
     val errorOptions = listOf(
-        "None", "Bluetooth Disabled", "Device Unsupported", "HID Unsupported",
+        t("无", "None"), t("蓝牙被关闭", "Bluetooth Disabled"), t("设备不支持", "Device Unsupported"), t("HID 不支持", "HID Unsupported"),
     )
     val mockBtDisabled = prefs.getBoolean("mock_bt_disabled", false)
     val mockUnsupported = prefs.getBoolean("mock_device_unsupported", false)
     val mockHid = prefs.getBoolean("mock_hid_unsupported", false)
     val currentError = when {
-        mockBtDisabled -> "Bluetooth Disabled"
-        mockUnsupported -> "Device Unsupported"
-        mockHid -> "HID Unsupported"
-        else -> "None"
+        mockBtDisabled -> t("蓝牙被关闭", "Bluetooth Disabled")
+        mockUnsupported -> t("设备不支持", "Device Unsupported")
+        mockHid -> t("HID 不支持", "HID Unsupported")
+        else -> t("无", "None")
     }
 
     Column(
@@ -82,7 +83,7 @@ fun DeveloperScreen(
             ),
         ) {
             Text(
-                text = "WARNING: These settings are intended for development use only. They may cause the app to malfunction, mock errors, or degrade your experience.",
+                text = t("警告：这些开关仅供开发调试使用，可能导致应用异常、模拟报错或体验下降。", "WARNING: These settings are intended for development use only. They may cause the app to malfunction, mock errors, or degrade your experience."),
                 color = LocalHomeColors.current.onErrorContainer,
                 modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.bodyMedium,
@@ -97,7 +98,7 @@ fun DeveloperScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                "Developer Mode",
+                t("开发者模式", "Developer Mode"),
                 style = MaterialTheme.typography.titleMedium,
                 color = LocalHomeColors.current.onSurface,
             )
@@ -122,11 +123,11 @@ fun DeveloperScreen(
         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
         SettingsCardGroup(
-            title = "Debug & Mocks",
+            title = t("调试与模拟", "Debug & Mocks"),
             items = listOf(
                 SettingsItemData(
-                    title = "BLE Stress Test",
-                    subtitle = "Send random packets, monitor throughput and Notify",
+                    title = t("BLE 压力测试", "BLE Stress Test"),
+                    subtitle = t("发送随机数据包，监测吞吐与 Notify", "Send random packets, monitor throughput and Notify"),
                     icon = {
                         Icon(
                             HomeIcons.ListAlt,
@@ -137,8 +138,8 @@ fun DeveloperScreen(
                     onClick = onOpenBleBench,
                 ),
                 SettingsItemData(
-                    title = "Developer Logs",
-                    subtitle = "Live Bluetooth packets and OS logs",
+                    title = t("开发者日志", "Developer Logs"),
+                    subtitle = t("实时蓝牙数据包与系统日志", "Live Bluetooth packets and OS logs"),
                     icon = {
                         Icon(
                             HomeIcons.ListAlt,
@@ -149,8 +150,8 @@ fun DeveloperScreen(
                     onClick = { logsDialog = true },
                 ),
                 SettingsItemData(
-                    title = "Force App Update Popup",
-                    subtitle = "Mocks an app update on HomeScreen",
+                    title = t("强制弹出更新提示", "Force App Update Popup"),
+                    subtitle = t("在首页模拟一次应用更新", "Mocks an app update on HomeScreen"),
                     action = {
                         Switch(mockUpdate, {
                             mockUpdate = it
@@ -159,8 +160,8 @@ fun DeveloperScreen(
                     },
                 ),
                 SettingsItemData(
-                    title = "Force Gamepad Guide",
-                    subtitle = "Shows the first-use controller guidance on Home",
+                    title = t("强制显示手柄引导", "Force Gamepad Guide"),
+                    subtitle = t("在首页显示首次使用的手柄指引", "Shows the first-use controller guidance on Home"),
                     action = {
                         Switch(mockGamepad, {
                             mockGamepad = it
@@ -169,8 +170,8 @@ fun DeveloperScreen(
                     },
                 ),
                 SettingsItemData(
-                    title = "Force Troubleshooting Nudge",
-                    subtitle = "Shows the contextual connection-help card on Home",
+                    title = t("强制显示排障提示", "Force Troubleshooting Nudge"),
+                    subtitle = t("在首页显示上下文连接帮助卡片", "Shows the contextual connection-help card on Home"),
                     action = {
                         Switch(mockTrouble, {
                             mockTrouble = it
@@ -179,8 +180,8 @@ fun DeveloperScreen(
                     },
                 ),
                 SettingsItemData(
-                    title = "Home Screen Error State",
-                    subtitle = "Force UI into specific error state",
+                    title = t("首页错误状态", "Home Screen Error State"),
+                    subtitle = t("强制界面进入指定错误状态", "Force UI into specific error state"),
                     action = {
                         Box {
                             TextButton(onClick = { errorMenu = true }) {
@@ -196,15 +197,15 @@ fun DeveloperScreen(
                                         onClick = {
                                             prefs.putBoolean(
                                                 "mock_bt_disabled",
-                                                option == "Bluetooth Disabled",
+                                                option == t("蓝牙被关闭", "Bluetooth Disabled"),
                                             )
                                             prefs.putBoolean(
                                                 "mock_device_unsupported",
-                                                option == "Device Unsupported",
+                                                option == t("设备不支持", "Device Unsupported"),
                                             )
                                             prefs.putBoolean(
                                                 "mock_hid_unsupported",
-                                                option == "HID Unsupported",
+                                                option == t("HID 不支持", "HID Unsupported"),
                                             )
                                             errorMenu = false
                                         },
@@ -230,8 +231,8 @@ fun DeveloperScreen(
 
     if (logsDialog) {
         InfoAlert(
-            title = "Developer Logs",
-            message = "Bluetooth packet logging is available through the platform BLE controller.",
+            title = t("开发者日志", "Developer Logs"),
+            message = t("蓝牙数据包日志可通过平台 BLE 控制器查看。", "Bluetooth packet logging is available through the platform BLE controller."),
         ) { logsDialog = false }
     }
 }

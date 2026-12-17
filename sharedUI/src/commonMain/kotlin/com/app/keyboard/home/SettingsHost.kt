@@ -18,23 +18,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.app.keyboard.input.PlatformBackHandler
 import com.app.keyboard.prefs.AppPreferences
+import com.app.keyboard.i18n.t
 
 /** 设置导航目标。 */
-enum class SettingsDestination(val title: String) {
-    ROOT("Settings"),
-    LOOK_FEEL("Look & Feel"),
-    DARK_THEME("Dark theme"),
-    KEYBOARD("Keyboard"),
-    KEYBOARD_LAYOUTS("Keyboard layouts"),
-    KEYBOARD_THEMES("Keyboard themes"),
-    SOUND_PACKS("Key sound packs"),
-    CONTROLLER("Controller"),
-    BEHAVIOR("Controls & connection"),
-    HELP("Help & Guide"),
-    ABOUT("About"),
-    LICENSES("Licenses"),
-    DEVELOPER("Developer Options"),
-    BLE_BENCH("BLE Stress Test"),
+enum class SettingsDestination(private val zh: String, private val en: String) {
+    ROOT("设置", "Settings"),
+    LOOK_FEEL("外观与手感", "Look & Feel"),
+    DARK_THEME("深色主题", "Dark theme"),
+    KEYBOARD("键盘", "Keyboard"),
+    KEYBOARD_LAYOUTS("键盘布局", "Keyboard layouts"),
+    KEYBOARD_THEMES("键盘主题", "Keyboard themes"),
+    SOUND_PACKS("按键音效包", "Key sound packs"),
+    CONTROLLER("手柄", "Controller"),
+    BEHAVIOR("控制与连接", "Controls & connection"),
+    CONNECTION_MODE("连接方式", "Connection mode"),
+    HELP("帮助与指引", "Help & Guide"),
+    ABOUT("关于", "About"),
+    LICENSES("开源许可", "Licenses"),
+    DEVELOPER("开发者选项", "Developer Options"),
+    BLE_BENCH("BLE 压力测试", "BLE Stress Test"),
+    ;
+
+    val title: String get() = t(zh, en)
 }
 
 /**
@@ -110,6 +115,7 @@ fun SettingsHost(
                 SettingsDestination.SOUND_PACKS -> SoundPacksScreen(prefs = prefs)
                 SettingsDestination.CONTROLLER -> ControllerPrefScreen(prefs = prefs)
                 SettingsDestination.BEHAVIOR -> BehaviorScreen(prefs = prefs)
+                SettingsDestination.CONNECTION_MODE -> ConnectionModeScreen(prefs = prefs)
                 SettingsDestination.HELP -> HelpGuideScreen()
                 SettingsDestination.ABOUT -> AboutScreen(
                     prefs = prefs,

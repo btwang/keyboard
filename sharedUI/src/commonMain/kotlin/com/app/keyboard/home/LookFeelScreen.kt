@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.app.keyboard.prefs.AppPreferences
 import kotlinx.coroutines.launch
+import com.app.keyboard.i18n.t
 
 @Composable
 fun LookFeelScreen(
@@ -164,11 +165,11 @@ fun LookFeelScreen(
         }
 
         SettingsCardGroup(
-            title = "Color Palette",
+            title = t("配色方案", "Color Palette"),
             items = listOf(
                 SettingsItemData(
-                    title = "Dynamic colors",
-                    subtitle = "Automatically set the app theme according to the device wallpaper",
+                    title = t("动态取色", "Dynamic colors"),
+                    subtitle = t("跟随设备壁纸自动切换应用主题", "Automatically set the app theme according to the device wallpaper"),
                     icon = {
                         Icon(
                             HomeIcons.FormatPaint,
@@ -187,7 +188,7 @@ fun LookFeelScreen(
                     },
                 ),
                 SettingsItemData(
-                    title = "Palette style",
+                    title = t("调色板样式", "Palette style"),
                     subtitle = paletteStyle,
                     icon = {
                         Icon(
@@ -202,14 +203,14 @@ fun LookFeelScreen(
         )
 
         SettingsCardGroup(
-            title = "Additional settings",
+            title = t("其他设置", "Additional settings"),
             items = listOf(
                 SettingsItemData(
-                    title = "Dark theme",
+                    title = t("深色主题", "Dark theme"),
                     subtitle = when (themeMode) {
-                        0 -> "System"
-                        1 -> "Off"
-                        else -> "On"
+                        0 -> t("跟随系统", "System")
+                        1 -> t("关", "Off")
+                        else -> t("开", "On")
                     },
                     icon = {
                         Icon(
@@ -221,8 +222,8 @@ fun LookFeelScreen(
                     onClick = { onNavigate(SettingsDestination.DARK_THEME) },
                 ),
                 SettingsItemData(
-                    title = "Haptics & Vibration",
-                    subtitle = "Interactive haptics for touch feedback",
+                    title = t("触感与振动", "Haptics & Vibration"),
+                    subtitle = t("触摸反馈时提供交互振动", "Interactive haptics for touch feedback"),
                     icon = {
                         Icon(
                             HomeIcons.Vibration,
@@ -241,8 +242,8 @@ fun LookFeelScreen(
                     },
                 ),
                 SettingsItemData(
-                    title = "Enable sounds",
-                    subtitle = "Play sound effect on key press",
+                    title = t("启用按键音", "Enable sounds"),
+                    subtitle = t("按下按键时播放音效", "Play sound effect on key press"),
                     icon = {
                         Icon(
                             HomeIcons.VolumeUp,
@@ -270,7 +271,7 @@ fun LookFeelScreen(
     if (paletteDialog) {
         AlertDialog(
             onDismissRequest = { paletteDialog = false },
-            title = { Text("Palette style") },
+            title = { Text(t("调色板样式", "Palette style")) },
             text = {
                 Column {
                     HomePaletteStyles.forEach { option ->
@@ -295,10 +296,10 @@ fun LookFeelScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { paletteDialog = false }) { Text("Confirm") }
+                TextButton(onClick = { paletteDialog = false }) { Text(t("确定", "Confirm")) }
             },
             dismissButton = {
-                TextButton(onClick = { paletteDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { paletteDialog = false }) { Text(t("取消", "Cancel")) }
             },
         )
     }

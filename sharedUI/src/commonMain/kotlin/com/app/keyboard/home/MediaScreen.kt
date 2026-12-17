@@ -49,6 +49,7 @@ import com.app.keyboard.hid.HidRemoteCommand
 import com.app.keyboard.input.rememberVolumeKeyHost
 import com.app.keyboard.keyboard.KeyboardLayouts
 import com.app.keyboard.prefs.AppPreferences
+import com.app.keyboard.i18n.t
 
 private val CanvasColor = Color(0xFF1D1D1D)
 private val ButtonColor = Color(0xFF333333)
@@ -78,11 +79,11 @@ private sealed interface RemoteAction {
 }
 
 private val muteAction = RemoteAction.Consumer("Mute", HomeIcons.VolumeOff, HidRemoteCommand.MUTE)
-private val volumeUpAction = RemoteAction.Consumer("Volume up", HomeIcons.VolumeUp, HidRemoteCommand.VOLUME_UP)
-private val volumeDownAction = RemoteAction.Consumer("Volume down", HomeIcons.VolumeDown, HidRemoteCommand.VOLUME_DOWN)
-private val previousAction = RemoteAction.Consumer("Previous track", HomeIcons.SkipPrevious, HidRemoteCommand.PREVIOUS)
-private val playAction = RemoteAction.Consumer("Play or pause", HomeIcons.Play, HidRemoteCommand.PLAY_PAUSE)
-private val nextAction = RemoteAction.Consumer("Next track", HomeIcons.SkipNext, HidRemoteCommand.NEXT)
+private val volumeUpAction = RemoteAction.Consumer(t("音量加", "Volume up"), HomeIcons.VolumeUp, HidRemoteCommand.VOLUME_UP)
+private val volumeDownAction = RemoteAction.Consumer(t("音量减", "Volume down"), HomeIcons.VolumeDown, HidRemoteCommand.VOLUME_DOWN)
+private val previousAction = RemoteAction.Consumer(t("上一曲", "Previous track"), HomeIcons.SkipPrevious, HidRemoteCommand.PREVIOUS)
+private val playAction = RemoteAction.Consumer(t("播放 / 暂停", "Play or pause"), HomeIcons.Play, HidRemoteCommand.PLAY_PAUSE)
+private val nextAction = RemoteAction.Consumer(t("下一曲", "Next track"), HomeIcons.SkipNext, HidRemoteCommand.NEXT)
 private val escapeAction = RemoteAction.Key("Esc", null, KeyboardLayouts.KEY_ESC)
 private val homeAction = RemoteAction.Key("Home", null, KeyboardLayouts.KEY_HOME)
 private val endAction = RemoteAction.Key("End", null, KeyboardLayouts.KEY_END)
@@ -244,14 +245,14 @@ private fun MediaTopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TopBarPill(onClick = onClose) {
-                Icon(HomeIcons.Close, "Close", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(HomeIcons.Close, t("关闭", "Close"), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
-                TopBarText("Close")
+                TopBarText(t("关闭", "Close"))
             }
             TopBarPill(onClick = onCycleMode) {
-                Icon(HomeIcons.Mouse, "Switch mode", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(HomeIcons.Mouse, t("切换模式", "Switch mode"), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
-                TopBarText("Multimedia")
+                TopBarText(t("多媒体", "Multimedia"))
             }
             Box(
                 Modifier
@@ -275,12 +276,12 @@ private fun MediaTopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TopBarPill(onClick = onSensitivity) {
-                Icon(HomeIcons.Speed, "Sensitivity", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(HomeIcons.Speed, t("灵敏度", "Sensitivity"), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
                 TopBarText("${sensitivity}x")
             }
             TopBarPill(onClick = onScroll) {
-                Icon(HomeIcons.KeyboardDoubleArrowUp, "Scroll speed", tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(HomeIcons.KeyboardDoubleArrowUp, t("滚动速度", "Scroll speed"), tint = Color.White, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(4.dp))
                 TopBarText("${scrollSensitivity}x")
             }
@@ -294,7 +295,7 @@ private fun MediaTopBar(
             ) {
                 Icon(
                     if (vibrationEnabled) HomeIcons.Vibration else HomeIcons.VibrationOff,
-                    "Vibration",
+                    t("振动", "Vibration"),
                     tint = Color.White,
                     modifier = Modifier.size(12.dp),
                 )
@@ -479,15 +480,15 @@ private fun MediaPointerDeck(
                 modifier = Modifier.fillMaxWidth().height(mouseThickness),
                 horizontalArrangement = Arrangement.spacedBy(gap),
             ) {
-                MouseHold("Left mouse button", triggerVibration, Modifier.weight(1f).fillMaxHeight()) { pressed ->
+                MouseHold(t("鼠标左键", "Left mouse button"), triggerVibration, Modifier.weight(1f).fillMaxHeight()) { pressed ->
                     heldButtons = if (pressed) heldButtons or 0x01 else heldButtons and 0x01.inv()
                     hidController.sendMouseReport(heldButtons.toByte(), 0, 0, 0)
                 }
-                MouseHold("Middle mouse button", triggerVibration, Modifier.weight(1f).fillMaxHeight()) { pressed ->
+                MouseHold(t("鼠标中键", "Middle mouse button"), triggerVibration, Modifier.weight(1f).fillMaxHeight()) { pressed ->
                     heldButtons = if (pressed) heldButtons or 0x04 else heldButtons and 0x04.inv()
                     hidController.sendMouseReport(heldButtons.toByte(), 0, 0, 0)
                 }
-                MouseHold("Right mouse button", triggerVibration, Modifier.weight(1f).fillMaxHeight()) { pressed ->
+                MouseHold(t("鼠标右键", "Right mouse button"), triggerVibration, Modifier.weight(1f).fillMaxHeight()) { pressed ->
                     heldButtons = if (pressed) heldButtons or 0x02 else heldButtons and 0x02.inv()
                     hidController.sendMouseReport(heldButtons.toByte(), 0, 0, 0)
                 }
@@ -497,7 +498,7 @@ private fun MediaPointerDeck(
             val slideHeight = (maxHeight - gap) / 2
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 SlideButton(
-                    "Previous slide",
+                    t("上一页", "Previous slide"),
                     HomeIcons.ArrowUp,
                     KeyboardLayouts.KEY_PAGEUP,
                     hidController,
@@ -505,7 +506,7 @@ private fun MediaPointerDeck(
                     Modifier.fillMaxWidth().height(slideHeight),
                 )
                 SlideButton(
-                    "Next slide",
+                    t("下一页", "Next slide"),
                     HomeIcons.ArrowDown,
                     KeyboardLayouts.KEY_PAGEDOWN,
                     hidController,

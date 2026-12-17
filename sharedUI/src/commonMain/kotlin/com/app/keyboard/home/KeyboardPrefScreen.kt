@@ -29,6 +29,7 @@ import com.app.keyboard.keyboard.KeyboardThemeCatalog
 import com.app.keyboard.prefs.AppPreferences
 import com.app.keyboard.prefs.PrefKeys
 import com.app.keyboard.sound.KeyClickProfile
+import com.app.keyboard.i18n.t
 
 @Composable
 fun KeyboardPrefScreen(
@@ -74,15 +75,15 @@ fun KeyboardPrefScreen(
     ) {
         Spacer(Modifier.height(8.dp))
 
-        SettingsGroup(title = "Behaviour") {
+        SettingsGroup(title = t("行为", "Behaviour")) {
             Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
                 Text(
-                    "Key touch area",
+                    t("按键触控区域", "Key touch area"),
                     style = MaterialTheme.typography.titleMedium,
                     color = LocalHomeColors.current.onSurface,
                 )
                 Text(
-                    "Broader values make keys easier to hit but can increase adjacent-key presses.",
+                    t("数值越大越容易按准，但也更容易误触相邻按键。", "Broader values make keys easier to hit but can increase adjacent-key presses."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = LocalHomeColors.current.onSurfaceVariant,
                 )
@@ -97,9 +98,9 @@ fun KeyboardPrefScreen(
                 )
                 Text(
                     when {
-                        sensitivity <= 3f -> "Precise"
-                        sensitivity >= 8f -> "Broad"
-                        else -> "Balanced"
+                        sensitivity <= 3f -> t("精准", "Precise")
+                        sensitivity >= 8f -> t("宽松", "Broad")
+                        else -> t("均衡", "Balanced")
                     },
                     style = MaterialTheme.typography.labelLarge,
                     color = LocalHomeColors.current.primary,
@@ -110,7 +111,7 @@ fun KeyboardPrefScreen(
         SettingsCardGroup(
             items = listOf(
                 SettingsItemData(
-                    title = "Typing layout",
+                    title = t("输入布局", "Typing layout"),
                     subtitle = typingLayout.displayName,
                     icon = {
                         Icon(
@@ -122,11 +123,11 @@ fun KeyboardPrefScreen(
                     onClick = { dialog = KbdDialog.TYPING },
                 ),
                 SettingsItemData(
-                    title = "Caps Lock",
+                    title = t("大写锁定", "Caps Lock"),
                     subtitle = if (lockSync == "host")
-                        "Follow host indicators"
+                        t("跟随主机指示", "Follow host indicators")
                     else
-                        "Track locally on this phone",
+                        t("在本机自行记录", "Track locally on this phone"),
                     icon = {
                         Icon(
                             HomeIcons.Settings,
@@ -140,10 +141,10 @@ fun KeyboardPrefScreen(
         )
 
         SettingsCardGroup(
-            title = "Customization",
+            title = t("个性化", "Customization"),
             items = listOf(
                 SettingsItemData(
-                    title = "Layouts",
+                    title = t("布局", "Layouts"),
                     subtitle = geometry.displayName,
                     icon = {
                         Icon(
@@ -155,7 +156,7 @@ fun KeyboardPrefScreen(
                     onClick = { onNavigate(SettingsDestination.KEYBOARD_LAYOUTS) },
                 ),
                 SettingsItemData(
-                    title = "Themes",
+                    title = t("主题", "Themes"),
                     subtitle = themeName,
                     icon = {
                         Icon(
@@ -167,7 +168,7 @@ fun KeyboardPrefScreen(
                     onClick = { onNavigate(SettingsDestination.KEYBOARD_THEMES) },
                 ),
                 SettingsItemData(
-                    title = "Key sound packs",
+                    title = t("按键音效包", "Key sound packs"),
                     subtitle = soundPack.label,
                     icon = {
                         Icon(
@@ -186,7 +187,7 @@ fun KeyboardPrefScreen(
 
     when (dialog) {
         KbdDialog.TYPING -> ChoiceAlert(
-            title = "Typing layout",
+            title = t("输入布局", "Typing layout"),
             options = KeyboardCharacterLayout.entries.map { it.displayName },
             selected = typingLayout.displayName,
             onDismiss = { dialog = null },
@@ -198,18 +199,18 @@ fun KeyboardPrefScreen(
             },
         )
         KbdDialog.CAPS -> ChoiceAlert(
-            title = "Caps Lock",
-            options = listOf("Host controlled", "Local on this phone"),
-            selected = if (lockSync == "host") "Host controlled" else "Local on this phone",
+            title = t("大写锁定", "Caps Lock"),
+            options = listOf(t("由主机控制", "Host controlled"), t("在本机记录", "Local on this phone")),
+            selected = if (lockSync == "host") t("由主机控制", "Host controlled") else t("在本机记录", "Local on this phone"),
             onDismiss = { dialog = null },
             onSelect = {
-                lockSync = if (it == "Host controlled") "host" else "device"
+                lockSync = if (it == t("由主机控制", "Host controlled")) "host" else "device"
                 prefs.putString("lock_sync_mode", lockSync)
                 dialog = null
             },
         )
         KbdDialog.LAYOUTS -> ChoiceAlert(
-            title = "Layouts",
+            title = t("布局", "Layouts"),
             options = KeyboardGeometry.entries.map { it.displayName },
             selected = geometry.displayName,
             onDismiss = { dialog = null },
@@ -221,7 +222,7 @@ fun KeyboardPrefScreen(
             },
         )
         KbdDialog.THEMES -> ChoiceAlert(
-            title = "Themes",
+            title = t("主题", "Themes"),
             options = KeyboardThemeCatalog.builtIns.map { it.name },
             selected = themeName,
             onDismiss = { dialog = null },
@@ -233,7 +234,7 @@ fun KeyboardPrefScreen(
             },
         )
         KbdDialog.SOUNDS -> ChoiceAlert(
-            title = "Key sound packs",
+            title = t("按键音效包", "Key sound packs"),
             options = KeyClickProfile.entries.map { it.label },
             selected = soundPack.label,
             onDismiss = { dialog = null },
@@ -282,7 +283,7 @@ internal fun ChoiceAlert(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(t("取消", "Cancel")) }
         },
     )
 }
@@ -294,7 +295,7 @@ internal fun InfoAlert(title: String, message: String, onDismiss: () -> Unit) {
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("OK") }
+            TextButton(onClick = onDismiss) { Text(t("确定", "OK")) }
         },
     )
 }

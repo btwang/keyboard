@@ -4,6 +4,9 @@ import com.app.keyboard.ble.model.BleConnectionState
 import com.app.keyboard.ble.model.BleDevice
 import com.app.keyboard.ble.model.BleScanState
 import com.app.keyboard.ble.model.BleSelectionUiState
+import com.app.keyboard.ble.model.isTargetDeviceName
+import com.app.keyboard.ble.model.ScanFilter
+import com.app.keyboard.ble.model.passesScanFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -81,16 +84,21 @@ open class BleDeviceSelectionController(
             ) { enabled, scanState, devices, connectionState, transportMessage ->
                 BaseState(enabled, scanState, devices, connectionState, transportMessage)
             }
-            combine(baseFlow, repository.bondedDevices, _connectionTargetId, _bridgeActive) { base, bondedDevices, targetId, bridgeActive ->
-                val bondedIds = bondedDevices.map { it.id }.toSet()
+            combine(
+                baseFlow,
+                repository.bondedDevices,
+                _connectionTargetId,
+                _bridgeActive,
+                ScanFilter.restrictToTargetPrefix,
+            ) { base, bondedDevices, targetId, bridgeActive, restrictPrefix ->
                 BleSelectionUiState(
                     isBluetoothEnabled = base.enabled,
                     scanState = base.scanState,
-                    // 已配对设备单独分区，发现列表里不再重复展示
+                    // BLE 模式只透出 XP_ 外设；经典蓝牙 HID 模式放行全部设备
+                    // 保持发现顺序（新设备追加），不做 RSSI 排序，避免列表持续抖动
                     devices = base.devices
-                        .sortedByDescending { it.rssi }
-                        .filter { it.id !in bondedIds },
-                    bondedDevices = bondedDevices,
+                        .filter { it.name.passesScanFilter() },
+                    bondedDevices = bondedDevices.filter { it.name.passesScanFilter() },
                     connectionState = base.connectionState,
                     connectionTargetId = targetId,
                     statusMessage = resolveStatusMessage(

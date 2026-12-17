@@ -3,6 +3,8 @@ package com.app.keyboard.ble
 import com.app.keyboard.ble.model.BleConnectionState
 import com.app.keyboard.ble.model.BleDevice
 import com.app.keyboard.ble.model.BleScanState
+import com.app.keyboard.ble.model.isTargetDeviceName
+import com.app.keyboard.ble.model.passesScanFilter
 import com.app.keyboard.ble.model.upsertScan
 import com.app.keyboard.hid.HidConstants
 import com.app.keyboard.hid.HidGamepadState
@@ -40,8 +42,6 @@ import platform.darwin.NSObject
 import platform.darwin.dispatch_after
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_time
-import kotlin.time.Duration
-import kotlin.time.TimeSource
 
 /**
  * 纯 Kotlin/Native 实现的 iOS CoreBluetooth BLE 处理器。
@@ -143,9 +143,12 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
     private var staleWrite = false
     private var disconnectFrames: ArrayDeque<ByteArray>? = null
 
-    private var scanDuration: Duration = Duration.ZERO
-    private var scanMark: TimeSource.Monotonic.ValueTimeMark? = null
     private var pendingScanDurationMs: Long? = null
+    /**
+     * 扫描会话令牌。每次 beginScan/stopScan 自增；到期定时器靠它判断自己是否属于当前会话，
+     * 避免上一次扫描的收尾把新一次扫描停掉。
+     */
+    private var scanToken = 0
 
     init {
         // 立即创建 CBCentralManager，让它异步上报状态，把 isBluetoothEnabled 置位；
@@ -157,7 +160,6 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
 
     override fun startScan(durationMs: Long) {
         val cm = ensureCentral()
-        scanDuration = Duration.parse("${durationMs}ms")
         NSLog("BLEDBG startScan called, state=${cm.state}, durationMs=$durationMs")
         if (cm.state != CBManagerStatePoweredOn) {
             // 蓝牙还在初始化或权限弹窗中：记住本次扫描请求，等 PoweredOn 回调自动开始
@@ -172,6 +174,13 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
 
     private fun beginScan(durationMs: Long) {
         val cm = ensureCentral()
+        // 关键：先停掉上一次扫描再重新开始。
+        // 若上一次扫描还在跑（窗口到期但期间没收到任何广播，timer 缺失时就不会 stopScan），
+        // 再调 scanForPeripherals 在 CoreBluetooth 里是**空操作**：会话没重启，
+        // 而 AllowDuplicates=false 时本轮已上报过的外设不会再报 → 列表被清空后设备再也回不来。
+        // 这正是"打开 App 时没扫到 simple peripheral，之后扫描列表里就再也不显示"的成因。
+        if (cm.isScanning()) cm.stopScan()
+        scanToken++
         peripheralMap.clear()
         outbound.clear()
         isWriting = false
@@ -186,15 +195,25 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         repository.notifyDevices(emptyList())
         repository.notifyScanState(BleScanState.Scanning)
 
-        scanMark = TimeSource.Monotonic.markNow()
+        val token = scanToken
+        // AllowDuplicates=true：与 Android 行为一致，RSSI 才能持续刷新、列表才能按信号重排；
+        // 也顺带绕开 CoreBluetooth"同一轮扫描只报一次"导致的设备消失。
         cm.scanForPeripheralsWithServices(
             serviceUUIDs = null,
-            options = mapOf(CBCentralManagerScanOptionAllowDuplicatesKey to false),
+            options = mapOf(CBCentralManagerScanOptionAllowDuplicatesKey to true),
         )
         NSLog("BLEDBG scanForPeripherals issued, isScanning=${cm.isScanning()}")
+        // 真正的扫描窗口定时器：到点必须停。原来只在"收到过时广播"时才 stopScan，
+        // 窗口结束而期间没有广播就会一直挂着 isScanning=true + UI 永远 Scanning。
+        after(durationMs) {
+            if (token != scanToken) return@after
+            NSLog("BLEDBG scan window elapsed, auto stop")
+            stopScan()
+        }
     }
 
     override fun stopScan() {
+        scanToken++
         centralManager?.stopScan()
         if (repository.scanState.value is BleScanState.Scanning ||
             repository.scanState.value is BleScanState.Failed
@@ -370,13 +389,6 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         advertisementData: Map<Any?, *>,
         rssi: NSNumber,
     ) {
-        val mark = scanMark
-        if (mark != null && mark.elapsedNow() >= scanDuration) {
-            NSLog("BLEDBG onDiscovered but scan window elapsed, stopping")
-            stopScan()
-            return
-        }
-
         val id = peripheral.identifier.UUIDString
         NSLog("BLEDBG onDiscovered id=$id name=${peripheral.name} rssi=${rssi.intValue}")
         peripheralMap[id] = peripheral
@@ -384,6 +396,8 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         val name = advName?.takeIf { it.isNotBlank() }
             ?: peripheral.name
             ?: "Unknown Device"
+        // BLE 模式只放行 XP_ 外设；经典蓝牙模式不过滤
+        if (!name.passesScanFilter()) return
 
         val device = BleDevice(
             id = id,

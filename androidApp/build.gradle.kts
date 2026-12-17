@@ -30,11 +30,11 @@ dependencies {
 }
 
 android {
-    namespace = "com.arnv.bluke"
+    namespace = "com.xp.keyboard"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.arnv.bluke"
+        applicationId = "com.xp.keyboard"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1

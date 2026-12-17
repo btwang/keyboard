@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -16,6 +17,8 @@ import android.os.Build
 import android.util.Log
 import com.app.keyboard.ble.model.BleDevice
 import com.app.keyboard.ble.model.BleScanState
+import com.app.keyboard.ble.model.isTargetDeviceName
+import com.app.keyboard.ble.model.passesScanFilter
 import com.app.keyboard.ble.model.upsertScan
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -114,8 +117,13 @@ internal class AndroidBleScanner(
         _scannedDevices.value = emptyList()
         _scanState.value = BleScanState.Scanning
 
-        // BLE 扫描
-        scanner.startScan(scanCallback)
+        // BLE 扫描：显式 LOW_LATENCY + 不延迟上报。
+        // 默认扫描设置窗口较稀疏，像 CH572 这种低频广播的外设很容易整轮都扫不到。
+        val settings = ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .setReportDelay(0L)
+            .build()
+        scanner.startScan(null, settings, scanCallback)
 
         // 经典发现：同时抓取经典/双模设备（如电脑主机）
         startClassicDiscovery()
@@ -195,9 +203,12 @@ internal class AndroidBleScanner(
             val address = device.address ?: return
             val btClass = runCatching { device.bluetoothClass }.getOrNull()
             val rssi = intent.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE).toInt()
+            val name = device.name?.takeIf { it.isNotBlank() } ?: "Unknown Device"
+            // BLE 模式只放行 XP_ 外设；经典蓝牙模式不过滤
+            if (!name.passesScanFilter()) return
             val bleDevice = BleDevice(
                 id = address,
-                name = device.name?.takeIf { it.isNotBlank() } ?: "Unknown Device",
+                name = name,
                 rssi = if (rssi == Short.MIN_VALUE.toInt()) 0 else rssi,
                 deviceClass = btClass?.deviceClass,
                 majorClass = btClass?.majorDeviceClass,
@@ -214,7 +225,13 @@ internal class AndroidBleScanner(
 
             val device = result.device ?: return
             val address = device.address ?: return
-            val name = device.name?.takeIf { it.isNotBlank() } ?: "Unknown Device"
+            // 广播包里的 deviceName 是本次扫描现拿到的，最可靠（如 "simple peripheral"）；
+            // device.name 依赖系统缓存，对没配对过的 BLE 外设经常是 null。
+            val name = result.scanRecord?.deviceName?.takeIf { it.isNotBlank() }
+                ?: device.name?.takeIf { it.isNotBlank() }
+                ?: "Unknown Device"
+            // BLE 模式只放行 XP_ 外设；经典蓝牙模式不过滤
+            if (!name.passesScanFilter()) return
             val btClass = runCatching { device.bluetoothClass }.getOrNull()
             val bleDevice = BleDevice(
                 id = address,

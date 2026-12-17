@@ -22,16 +22,19 @@ enum class KeyboardLayoutType(val displayName: String) {
 }
 
 enum class KeyboardGeometry(
-    val displayName: String,
+    private val zh: String,
+    private val en: String,
     internal val legacySource: KeyboardLayoutType,
 ) {
-    CLASSIC_75("Classic 75%", KeyboardLayoutType.OLIVIA_75),
-    STANDARD_65("Standard 65%", KeyboardLayoutType.CAFE_65),
-    HHKB_60("HHKB 60%", KeyboardLayoutType.HHKB_60),
-    BALANCED_65("Balanced 65%", KeyboardLayoutType.MIZU_65),
-    INLINE_75("Inline 75%", KeyboardLayoutType.LASER_75),
-    COMPACT_75("Compact 75%", KeyboardLayoutType.OBLIVION_75),
-    EXTENDED_65("Extended 65%", KeyboardLayoutType.EIGHT_ZERO_ZERO_EIGHT_65);
+    CLASSIC_75("经典 75%", "Classic 75%", KeyboardLayoutType.OLIVIA_75),
+    STANDARD_65("标准 65%", "Standard 65%", KeyboardLayoutType.CAFE_65),
+    HHKB_60("HHKB 60%", "HHKB 60%", KeyboardLayoutType.HHKB_60),
+    BALANCED_65("均衡 65%", "Balanced 65%", KeyboardLayoutType.MIZU_65),
+    INLINE_75("直列 75%", "Inline 75%", KeyboardLayoutType.LASER_75),
+    COMPACT_75("紧凑 75%", "Compact 75%", KeyboardLayoutType.OBLIVION_75),
+    EXTENDED_65("扩展 65%", "Extended 65%", KeyboardLayoutType.EIGHT_ZERO_ZERO_EIGHT_65);
+
+    val displayName: String get() = com.app.keyboard.i18n.t(zh, en)
 
     companion object {
         fun fromPreference(value: String?): KeyboardGeometry =
@@ -321,7 +324,7 @@ object KeyboardLayouts {
                 [{w:1.5},"Tab",{c:"#e1dbd1",t:"#2b2b2b"},"Q","W","E","R","T","Y","U","I","O","P","{\n[","}\n]",{c:"#2b2b2b",t:"#f1beb0",w:1.5},"|\n\\","PgUp"],
                 [{w:1.75},"Caps Lock",{c:"#e1dbd1",t:"#2b2b2b"},"A","S","D","F","G","H","J","K","L",":\n;","\"\n'",{c:"#2b2b2b",t:"#f1beb0",w:2.25},"Enter","PgDn"],
                 [{w:2.25},"Shift",{c:"#e1dbd1",t:"#2b2b2b"},"Z","X","C","V","B","N","M","<\n,",">\n.","?\n/",{c:"#2b2b2b",t:"#f1beb0",w:1.75},"Shift",{c:"#f1beb0",t:"#2b2b2b"},"↑",{c:"#2b2b2b",t:"#f1beb0"},"End"],
-                [{w:1.5},"Ctrl",{x:0.75,w:1.5},"Alt",{c:"#f1beb0",t:"#000000",a:7,w:7},"",{c:"#2b2b2b",t:"#f1beb0",a:4,w:1.5},"Win",{x:0.75},"←","↓","→"]]
+                [{w:1.5},"Ctrl",{x:0.75,w:1.5},"Alt",{w:1},"ML",{c:"#f1beb0",t:"#000000",a:7,w:5},"",{w:1},"MR",{c:"#2b2b2b",t:"#f1beb0",a:4,w:1.5},"Win",{x:0.75},"←","↓","→"]]
             """.trimIndent()
 
             KeyboardLayoutType.DRACULA_75 -> """
@@ -330,7 +333,7 @@ object KeyboardLayouts {
                 [{t:"#ff79c6",w:1.5},"Tab",{c:"#44475a",t:"#f8f8f2"},"Q","W","E","R","T","Y","U","I","O","P","{\n[","}\n]",{c:"#282a36",w:1.5},"|\n\\","PgUp"],
                 [{t:"#bd93f9",w:1.75},"Caps Lock",{c:"#44475a",t:"#f8f8f2"},"A","S","D","F","G","H","J","K","L",":\n;","\"\n'",{c:"#bd93f9",t:"#282a36",w:2.25},"Enter","PgDn"],
                 [{c:"#282a36",t:"#8be9fd",w:2.25},"Shift",{c:"#44475a",t:"#f8f8f2"},"Z","X","C","V","B","N","M","<\n,",">\n.","?\n/",{c:"#282a36",t:"#8be9fd",w:1.75},"Shift",{c:"#ff79c6",t:"#282a36"},"↑",{c:"#282a36",t:"#ff79c6"},"End"],
-                [{w:1.5},"Ctrl",{x:0.75,w:1.5},"Alt",{c:"#ff79c6",t:"#000000",a:7,w:7},"",{c:"#282a36",t:"#8be9fd",a:4,w:1.5},"Win",{x:0.75},"←","↓","→"]]
+                [{w:1.5},"Ctrl",{x:0.75,w:1.5},"Alt",{w:1},"ML",{c:"#ff79c6",t:"#000000",a:7,w:5},"",{w:1},"MR",{c:"#282a36",t:"#8be9fd",a:4,w:1.5},"Win",{x:0.75},"←","↓","→"]]
             """.trimIndent()
 
             KeyboardLayoutType.CAFE_65 -> """
@@ -338,7 +341,7 @@ object KeyboardLayouts {
                 [{w:1.5},"Tab",{c:"#cfcfc5",t:"#3f3a37"},"Q","W","E","R","T","Y","U","I","O","P","{\n[","}\n]",{w:1.5},"|\n\\",{c:"#3f3a37",t:"#cfcfc5"},"Delete"],
                 [{w:1.75},"Caps Lock",{c:"#cfcfc5",t:"#3f3a37"},"A","S","D","F","G","H","J","K","L",":\n;","\"\n'",{c:"#3f3a37",t:"#cfcfc5",w:2.25},"Enter","PgUp"],
                 [{w:2.25},"Shift",{c:"#cfcfc5",t:"#3f3a37"},"Z","X","C","V","B","N","M","<\n,",">\n.","?\n/",{c:"#3f3a37",t:"#cfcfc5",w:1.75},"Shift",{c:"#dec19b",t:"#3f3a37"},"↑","PgDn"],
-                [{w:1.25},"Ctrl","Win","Alt",{c:"#dec19b",t:"#3f3a37",w:6.25},"",{c:"#3f3a37",t:"#cfcfc5"},"Alt","Fn","Ctrl",{x:0.5,c:"#dec19b",t:"#3f3a37"},"←","↓","→"]]
+                [{w:1.25},"Ctrl","Win","Alt",{w:1},"ML",{c:"#dec19b",t:"#3f3a37",w:4.25},"",{w:1},"MR",{c:"#3f3a37",t:"#cfcfc5"},"Alt","Fn","Ctrl",{x:0.5,c:"#dec19b",t:"#3f3a37"},"←","↓","→"]]
             """.trimIndent()
 
             KeyboardLayoutType.HHKB_60 -> """
@@ -346,7 +349,7 @@ object KeyboardLayouts {
                 [{c:"#b2b3b5", w:1.5},"Tab",{c:"#cbc8c3"},"Q","W","E","R","T","Y","U","I","O","P","{\n[","}\n]",{c:"#b2b3b5",w:1.5},"Backspace"],
                 [{w:1.75},"Ctrl",{c:"#cbc8c3"},"A","S","D","F","G","H","J","K","L",":\n;","\"\n'",{c:"#b2b3b5",w:2.25},"Enter"],
                 [{w:2.25},"Shift",{c:"#cbc8c3"},"Z","X","C","V","B","N","M","<\n,",">\n.","?\n/",{c:"#b2b3b5",w:1.75},"Shift","Fn"],
-                [{x:1.5},"Alt",{w:1.5},"Win",{c:"#cbc8c3",w:6},"",{c:"#b2b3b5",w:1.5},"Win","Alt"]]
+                [{x:1.5},"Alt",{w:1.5},"Win",{w:1},"ML",{c:"#cbc8c3",w:4},"",{w:1},"MR",{c:"#b2b3b5",w:1.5},"Win","Alt"]]
             """.trimIndent()
 
             KeyboardLayoutType.MODEL_M_VINTAGE -> """
@@ -355,7 +358,7 @@ object KeyboardLayouts {
                 [{w:1.5},"Tab",{c:"#fdf5f3"},"Q","W","E","R","T","Y","U","I","O","P","{\n[","}\n]",{w:1.5},"|\n\\",{c:"#b9afa3"},"PgUp"],
                 [{w:1.75},"Caps Lock",{c:"#fdf5f3"},"A","S","D","F","G","H","J","K","L",":\n;","\"\n'",{c:"#b9afa3",w:2.25},"Enter","PgDn"],
                 [{c:"#b9afa3",w:2.25},"Shift",{c:"#fdf5f3"},"Z","X","C","V","B","N","M","<\n,",">\n.","?\n/",{c:"#b9afa3",w:1.75},"Shift",{c:"#b9afa3"},"↑","End"],
-                [{w:1.5},"Ctrl",{x:0.75,w:1.5},"Alt",{c:"#fdf5f3",w:7},"",{c:"#b9afa3",w:1.5},"Win",{x:0.75},"←","↓","→"]]
+                [{w:1.5},"Ctrl",{x:0.75,w:1.5},"Alt",{w:1},"ML",{c:"#fdf5f3",w:5},"",{w:1},"MR",{c:"#b9afa3",w:1.5},"Win",{x:0.75},"←","↓","→"]]
             """.trimIndent()
 
             KeyboardLayoutType.MIZU_65 -> """
@@ -363,7 +366,7 @@ object KeyboardLayouts {
                 [{w:1.5},"Tab",{c:"#b7d8eb",t:"#243746"},"Q","W","E","R","T","Y","U","I","O","P","{\n[","}\n]",{w:1.5},"|\n\\",{c:"#243746",t:"#f8f7f3"},"Delete"],
                 [{w:1.75},"Caps Lock",{c:"#b7d8eb",t:"#243746"},"A","S","D","F","G","H","J","K","L",":\n;","\"\n'",{c:"#243746",t:"#f8f7f3",w:2.25},"Enter","PgUp"],
                 [{w:2.25},"Shift",{c:"#b7d8eb",t:"#243746"},"Z","X","C","V","B","N","M","<\n,",">\n.","?\n/",{c:"#243746",t:"#f8f7f3",w:1.75},"Shift",{c:"#b7d8eb",t:"#243746"},"↑","PgDn"],
-                [{w:1.25},"Ctrl",{w:1.25},"Win",{w:1.25},"Alt",{c:"#f8f7f3",t:"#000000",w:6.25},"",{c:"#243746",t:"#f8f7f3"},"Alt","Fn","Ctrl",{c:"#b7d8eb",t:"#243746"},"←","↓","→"]]
+                [{w:1.25},"Ctrl",{w:1.25},"Win",{w:1.25},"Alt",{w:1},"ML",{c:"#f8f7f3",t:"#000000",w:4.25},"",{w:1},"MR",{c:"#243746",t:"#f8f7f3"},"Alt","Fn","Ctrl",{c:"#b7d8eb",t:"#243746"},"←","↓","→"]]
             """.trimIndent()
 
             KeyboardLayoutType.LASER_75 -> """
@@ -372,7 +375,7 @@ object KeyboardLayouts {
                 [{w:1.5},"Tab",{c:"#2f1c75",t:"#00a2b0"},"Q","W","E","R","T","Y","U","I","O","P","{\n[","}\n]",{w:1.5},"|\n\\",{c:"#26204b",t:"#ce234e"},"PgUp"],
                 [{w:1.75},"Caps Lock",{c:"#2f1c75",t:"#00a2b0"},"A","S","D","F","G","H","J","K","L",":\n;","\"\n'",{c:"#26204b",t:"#ce234e",w:2.25},"Enter","PgDn"],
                 [{w:2.25},"Shift",{c:"#2f1c75",t:"#00a2b0"},"Z","X","C","V","B","N","M","<\n,",">\n.","?\n/",{c:"#26204b",t:"#ce234e",w:1.75},"Shift",{c:"#ce234e",t:"#26204b"},"↑",{c:"#26204b",t:"#ce234e"},"End"],
-                [{w:1.25},"Ctrl",{w:1.25},"Win",{w:1.25},"Alt",{c:"#ce234e",t:"#26204b",w:6.25},"",{c:"#26204b",t:"#ce234e"},"Alt","Fn","Ctrl",{c:"#ce234e",t:"#26204b"},"←","↓","→"]]
+                [{w:1.25},"Ctrl",{w:1.25},"Win",{w:1.25},"Alt",{w:1},"ML",{c:"#ce234e",t:"#26204b",w:4.25},"",{w:1},"MR",{c:"#26204b",t:"#ce234e"},"Alt","Fn","Ctrl",{c:"#ce234e",t:"#26204b"},"←","↓","→"]]
             """.trimIndent()
 
             KeyboardLayoutType.OBLIVION_75 -> """
@@ -381,7 +384,7 @@ object KeyboardLayouts {
                 [{w:1.5},"Tab",{c:"#d7d6d2",t:"#4d4d4d"},"Q","W","E","R","T","Y","U","I","O","P","{\n[","}\n]",{w:1.5},"|\n\\",{c:"#4d4d4d",t:"#b7b2a6"},"PgUp"],
                 [{w:1.75},"Caps Lock",{c:"#d7d6d2",t:"#4d4d4d"},"A","S","D","F","G","H","J","K","L",":\n;","\"\n'",{c:"#4d4d4d",t:"#d64827",w:2.25},"Enter","PgDn"],
                 [{c:"#4d4d4d",t:"#d64827",w:2.25},"Shift",{c:"#d7d6d2",t:"#4d4d4d"},"Z","X","C","V","B","N","M","<\n,",">\n.","?\n/",{c:"#4d4d4d",t:"#d64827",w:1.75},"Shift",{c:"#d64827",t:"#2a82ad"},"↑",{c:"#4d4d4d",t:"#b7b2a6"},"End"],
-                [{w:1.25},"Ctrl",{w:1.25},"Win",{w:1.25},"Alt",{c:"#d64827",t:"#2a82ad",w:6.25},"",{c:"#4d4d4d",t:"#d64827"},"Alt","Fn","Ctrl",{c:"#d64827",t:"#2a82ad"},"←","↓","→"]]
+                [{w:1.25},"Ctrl",{w:1.25},"Win",{w:1.25},"Alt",{w:1},"ML",{c:"#d64827",t:"#2a82ad",w:4.25},"",{w:1},"MR",{c:"#4d4d4d",t:"#d64827"},"Alt","Fn","Ctrl",{c:"#d64827",t:"#2a82ad"},"←","↓","→"]]
             """.trimIndent()
 
             KeyboardLayoutType.NINE_ZERO_ZERO_NINE_TKL -> """
@@ -390,7 +393,7 @@ object KeyboardLayouts {
                 [{w:1.5},"Tab",{c:"#ddd7cb"},"Q","W","E","R","T","Y","U","I","O","P","{\n[","}\n]",{w:1.5},"|\n\\",{c:"#bcb59f"},"PgUp"],
                 [{w:1.75},"Caps Lock",{c:"#ddd7cb"},"A","S","D","F","G","H","J","K","L",":\n;","\"\n'",{c:"#bcb59f",w:2.25},"Enter","PgDn"],
                 [{w:2.25},"Shift",{c:"#ddd7cb"},"Z","X","C","V","B","N","M","<\n,",">\n.","?\n/",{c:"#bcb59f",w:1.75},"Shift",{c:"#d99089"},"↑",{c:"#bcb59f"},"End"],
-                [{w:1.5},"Ctrl",{x:0.75,w:1.5},"Alt",{c:"#d99089",w:7},"",{c:"#bcb59f",w:1.5},"Win",{x:0.75},"←","↓","→"]]
+                [{w:1.5},"Ctrl",{x:0.75,w:1.5},"Alt",{w:1},"ML",{c:"#d99089",w:5},"",{w:1},"MR",{c:"#bcb59f",w:1.5},"Win",{x:0.75},"←","↓","→"]]
             """.trimIndent()
 
             KeyboardLayoutType.EIGHT_ZERO_ZERO_EIGHT_65 -> """
@@ -398,7 +401,7 @@ object KeyboardLayouts {
                 [{w:1.5},"Tab",{c:"#9ba7b7",t:"#3f4754"},"Q","W","E","R","T","Y","U","I","O","P","{\n[","}\n]",{c:"#3f4754",t:"#fe588c",w:1.5},"Backspace","PgUp"],
                 [{w:1.75},"Caps Lock",{c:"#9ba7b7",t:"#3f4754"},"A","S","D","F","G","H","J","K","L",":\n;","\"\n'",{c:"#fe588c",t:"#000000",w:2.25},"Enter",{c:"#3f4754",t:"#fe588c"},"PgDn"],
                 [{w:2.25},"Shift",{c:"#9ba7b7",t:"#3f4754"},"Z","X","C","V","B","N","M","<\n,",">\n.","?\n/",{c:"#3f4754",t:"#fe588c",w:1.75},"Shift","↑","Fn"],
-                [{w:1.5},"Ctrl",{x:0.75,w:1.5},"Alt",{c:"#fe588c",t:"#000000",w:7},"",{c:"#3f4754",t:"#fe588c",w:1.5},"Win",{x:0.75},"←","↓","→"]]
+                [{w:1.5},"Ctrl",{x:0.75,w:1.5},"Alt",{w:1},"ML",{c:"#fe588c",t:"#000000",w:5},"",{w:1},"MR",{c:"#3f4754",t:"#fe588c",w:1.5},"Win",{x:0.75},"←","↓","→"]]
             """.trimIndent()
         }
     }
@@ -578,6 +581,8 @@ object KeyboardLayouts {
             "alt", "lalt", "opt" -> MOD_LALT
             "ralt" -> MOD_RALT
             "fn", "fn2" -> KEY_FN
+            "ml" -> KEY_MOUSE_LEFT
+            "mr" -> KEY_MOUSE_RIGHT
             "spacebar", "space", "" -> KEY_SPACE
             "←", "left" -> KEY_LEFT
             "↑", "up" -> KEY_UP

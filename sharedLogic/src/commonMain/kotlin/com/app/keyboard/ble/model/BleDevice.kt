@@ -31,14 +31,21 @@ fun List<BleDevice>.upsertScan(device: BleDevice): List<BleDevice> {
             rssi = if (device.rssi == 0 && previous.rssi != 0) previous.rssi else device.rssi,
         )
     }
-    val updated = if (index >= 0) {
+    // 保持首次发现顺序：新设备追加到末尾，已存在的就地更新信号，绝不按 RSSI 重排，
+    // 否则扫描过程中列表会随信号抖动不停上下跳动。
+    return if (index >= 0) {
         toMutableList().also { it[index] = merged }
     } else {
         this + merged
     }
-    // 0 表示这次没读到强度，不能把它当成最强信号排到最前。
-    return updated.sortedByDescending { if (it.rssi == 0) Int.MIN_VALUE else it.rssi }
 }
+
+/** 本项目外设的广播名前缀，严格为 "XP_"：只扫描/显示以此开头的设备（如 XP_A74A49）。 */
+const val TARGET_DEVICE_NAME_PREFIX = "XP_"
+
+/** 广播名是否属于本项目外设。大小写不敏感，忽略首尾空白。 */
+fun String.isTargetDeviceName(): Boolean =
+    trim().startsWith(TARGET_DEVICE_NAME_PREFIX, ignoreCase = true)
 
 private fun String.isUnnamedScanName(): Boolean {
     val trimmed = trim()

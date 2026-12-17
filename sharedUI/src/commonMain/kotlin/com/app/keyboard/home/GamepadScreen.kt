@@ -51,6 +51,7 @@ import com.app.keyboard.prefs.AppPreferences
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.app.keyboard.i18n.t
 
 private const val PREF_VIBRATION = "gamepad_vibration_enabled"
 
@@ -179,14 +180,14 @@ fun GamepadScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     GpPill(onClick = onClose) {
-                        Icon(HomeIcons.Close, "Exit", tint = Color.White, modifier = Modifier.size(10.dp))
+                        Icon(HomeIcons.Close, t("退出", "Exit"), tint = Color.White, modifier = Modifier.size(10.dp))
                         Spacer(Modifier.width(4.dp))
-                        GpText("Close")
+                        GpText(t("关闭", "Close"))
                     }
                     GpPill(onClick = onCycleMode) {
-                        Icon(HomeIcons.Gamepad, "Switch Mode", tint = Color.White, modifier = Modifier.size(11.dp))
+                        Icon(HomeIcons.Gamepad, t("切换模式", "Switch Mode"), tint = Color.White, modifier = Modifier.size(11.dp))
                         Spacer(Modifier.width(4.dp))
-                        GpText("Gamepad Mode")
+                        GpText(t("手柄模式", "Gamepad Mode"))
                     }
                     Box(
                         Modifier
@@ -209,7 +210,7 @@ fun GamepadScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     GpPill(onClick = { consoleIndex = (consoleIndex + 1) % consoles.size }) {
-                        Icon(HomeIcons.Gamepad, "Consoles", tint = Color.White, modifier = Modifier.size(11.dp))
+                        Icon(HomeIcons.Gamepad, t("手柄类型", "Consoles"), tint = Color.White, modifier = Modifier.size(11.dp))
                         Spacer(Modifier.width(4.dp))
                         GpText(console.name)
                     }
@@ -226,7 +227,7 @@ fun GamepadScreen(
                     ) {
                         Icon(
                             if (vibrationEnabled) HomeIcons.Vibration else HomeIcons.VibrationOff,
-                            "Vibration",
+                            t("振动", "Vibration"),
                             tint = Color.White,
                             modifier = Modifier.size(12.dp),
                         )

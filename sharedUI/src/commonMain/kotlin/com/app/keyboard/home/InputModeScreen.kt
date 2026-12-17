@@ -51,6 +51,7 @@ import com.app.keyboard.keyboard.KeyboardThemeCatalog
 import com.app.keyboard.keyboard.KeyboardThemeDefinition
 import com.app.keyboard.prefs.PrefKeys
 import com.app.keyboard.sound.KeyClickProfile
+import com.app.keyboard.i18n.t
 
 /**
  * 已连接后的输入模式容器：顶部磨砂状态栏 + 当前模式内容。
@@ -289,23 +290,23 @@ private fun ConnectionTopBar(
             FrostedPill(onClick = onClose) {
                 Icon(
                     HomeIcons.Close,
-                    contentDescription = "Exit",
+                    contentDescription = t("退出", "Exit"),
                     tint = Color.White,
                     modifier = Modifier.size(10.dp),
                 )
                 Spacer(Modifier.width(4.dp))
-                Text("Close", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(t("关闭", "Close"), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
 
             FrostedPill(onClick = onCycleMode) {
                 Icon(
                     mode.topBarIcon(),
-                    contentDescription = "Switch Mode",
+                    contentDescription = t("切换模式", "Switch Mode"),
                     tint = Color.White,
                     modifier = Modifier.size(11.dp),
                 )
                 Spacer(Modifier.width(4.dp))
-                Text("${mode.displayName} Mode", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(t("${mode.displayName}模式", "${mode.displayName} Mode"), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
 
             Box(
@@ -328,12 +329,12 @@ private fun ConnectionTopBar(
                 FrostedPill(onClick = onReconnect) {
                     Icon(
                         HomeIcons.Refresh,
-                        contentDescription = "Reconnect",
+                        contentDescription = t("重新连接", "Reconnect"),
                         tint = Color.White,
                         modifier = Modifier.size(10.dp),
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("Reconnect", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(t("重新连接", "Reconnect"), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -362,7 +363,7 @@ private fun ConnectionTopBar(
             FrostedPill(onClick = onCycleGeometry) {
                 Icon(
                     HomeIcons.Keyboard,
-                    contentDescription = "Layout",
+                    contentDescription = t("布局", "Layout"),
                     tint = Color.White.copy(alpha = 0.9f),
                     modifier = Modifier.size(10.dp),
                 )
@@ -379,7 +380,7 @@ private fun ConnectionTopBar(
             FrostedPill(onClick = onCycleSound) {
                 Icon(
                     HomeIcons.MusicNote,
-                    contentDescription = "Switch",
+                    contentDescription = t("切换", "Switch"),
                     tint = Color.White.copy(alpha = 0.9f),
                     modifier = Modifier.size(10.dp),
                 )
@@ -414,7 +415,7 @@ private fun ConnectionTopBar(
             ) {
                 Icon(
                     if (muted) HomeIcons.VolumeOff else HomeIcons.VolumeUp,
-                    contentDescription = "Mute",
+                    contentDescription = t("静音", "Mute"),
                     tint = Color.White,
                     modifier = Modifier.size(14.dp),
                 )

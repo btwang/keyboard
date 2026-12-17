@@ -5,27 +5,20 @@ package com.app.keyboard.sound
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import platform.AVFAudio.AVAudioPlayer
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryOptionMixWithOthers
+import platform.AVFAudio.AVAudioSessionCategoryPlayback
+import platform.AVFAudio.setActive
 import platform.Foundation.NSBundle
-import platform.AudioToolbox.AudioServicesCreateSystemSoundID
-import platform.AudioToolbox.AudioServicesDisposeSystemSoundID
-import platform.AudioToolbox.AudioServicesPlaySystemSound
-import platform.AudioToolbox.SystemSoundID
-import platform.CoreFoundation.CFURLCreateFromFileSystemRepresentation
-import kotlinx.cinterop.UByteVarOf
-import kotlinx.cinterop.UIntVar
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.alloc
-import kotlinx.cinterop.memScoped
-import kotlinx.cinterop.ptr
-import kotlinx.cinterop.reinterpret
-import kotlinx.cinterop.usePinned
-import kotlinx.cinterop.value
-import kotlin.random.Random
+import platform.Foundation.NSURL
 
 /**
- * iOS 按键音：加载 bluke 原始 mp3 音频资源，支持 12 种轴体切换。
- * 用 AudioServicesCreateSystemSoundID 低延迟播放。
- * 文件名扁平化：{轴体}_{press/release}_{文件名}.mp3
+ * iOS 按键音：加载 bluke 原始 mp3 音频资源，支持多种轴体切换。
+ *
+ * 用 [AVAudioPlayer] 而不是 AudioServicesPlaySystemSound：
+ * 后者只支持 caf/aif/wav，用 mp3 建 SystemSoundID 会失败，按键就完全没声。
+ * 每个音频预置多个播放器实例，连按时可以叠放，不会互相打断。
  */
 @Composable
 actual fun rememberKeyClickPlayer(): KeyClickPlayer {
@@ -40,73 +33,105 @@ private class IosKeyClickPlayer : KeyClickPlayer {
     private var muted = false
     private var currentProfile: KeyClickProfile = KeyClickProfile.CHERRY_MX_BROWN
 
-    private var pressGenericIds = mutableListOf<SystemSoundID>()
-    private var pressSpaceId: SystemSoundID = 0u
-    private var pressEnterId: SystemSoundID = 0u
-    private var pressBackspaceId: SystemSoundID = 0u
-    private var releaseGenericId: SystemSoundID = 0u
-    private var releaseSpaceId: SystemSoundID = 0u
-    private var releaseEnterId: SystemSoundID = 0u
-    private var releaseBackspaceId: SystemSoundID = 0u
+    /** 同一个音频的多个播放器，轮流使用，避免连续快速按键时被截断。 */
+    private class SoundPool(val players: List<AVAudioPlayer>) {
+        private var next = 0
+        fun play() {
+            if (players.isEmpty()) return
+            val p = players[next % players.size]
+            next++
+            p.currentTime = 0.0
+            p.play()
+        }
+        fun dispose() {
+            players.forEach { it.stop() }
+        }
+    }
+
+    private val pools = mutableMapOf<String, SoundPool>()
+    private var pressGenericPaths = emptyList<String>()
+    private var pressSpacePath = ""
+    private var pressEnterPath = ""
+    private var pressBackspacePath = ""
+    private var releaseGenericPath = ""
+    private var releaseSpacePath = ""
+    private var releaseEnterPath = ""
+    private var releaseBackspacePath = ""
 
     init {
+        configureAudioSession()
         loadProfile(currentProfile)
     }
 
+    /** playback + 混音：静音键拨下去也能出声，同时不会掐断正在播放的音乐。 */
+    private fun configureAudioSession() {
+        runCatching {
+            val session = AVAudioSession.sharedInstance()
+            session.setCategory(
+                AVAudioSessionCategoryPlayback,
+                withOptions = AVAudioSessionCategoryOptionMixWithOthers,
+                error = null,
+            )
+            session.setActive(true, error = null)
+        }
+    }
+
     private fun loadProfile(profile: KeyClickProfile) {
-        // 释放旧音效
-        pressGenericIds.forEach { AudioServicesDisposeSystemSoundID(it) }
-        pressGenericIds.clear()
-        if (pressSpaceId != 0u) AudioServicesDisposeSystemSoundID(pressSpaceId)
-        if (pressEnterId != 0u) AudioServicesDisposeSystemSoundID(pressEnterId)
-        if (pressBackspaceId != 0u) AudioServicesDisposeSystemSoundID(pressBackspaceId)
-        if (releaseGenericId != 0u) AudioServicesDisposeSystemSoundID(releaseGenericId)
-        if (releaseSpaceId != 0u) AudioServicesDisposeSystemSoundID(releaseSpaceId)
-        if (releaseEnterId != 0u) AudioServicesDisposeSystemSoundID(releaseEnterId)
-        if (releaseBackspaceId != 0u) AudioServicesDisposeSystemSoundID(releaseBackspaceId)
+        pools.values.forEach { it.dispose() }
+        pools.clear()
 
         val dir = profile.assetDir
         val bundlePath = NSBundle.mainBundle.bundlePath
+        fun path(name: String) = "$bundlePath/${dir}_$name.mp3"
 
-        // 加载 press 通用变体
-        for (i in 0 until 5) {
-            val id = loadSound("$bundlePath/${dir}_press_GENERIC_R$i.mp3")
-            if (id != 0u) pressGenericIds.add(id)
+        pressGenericPaths = (0 until 5).map { path("press_GENERIC_R$it") }
+            .filter { preload(it) }
+        pressSpacePath = path("press_SPACE").takeIf { preload(it) }.orEmpty()
+        pressEnterPath = path("press_ENTER").takeIf { preload(it) }.orEmpty()
+        pressBackspacePath = path("press_BACKSPACE").takeIf { preload(it) }.orEmpty()
+        releaseGenericPath = path("release_GENERIC").takeIf { preload(it) }.orEmpty()
+        releaseSpacePath = path("release_SPACE").takeIf { preload(it) }.orEmpty()
+        releaseEnterPath = path("release_ENTER").takeIf { preload(it) }.orEmpty()
+        releaseBackspacePath = path("release_BACKSPACE").takeIf { preload(it) }.orEmpty()
+    }
+
+    /** 预加载一个音频文件（3 个实例）。返回是否加载成功。 */
+    private fun preload(path: String): Boolean {
+        if (pools.containsKey(path)) return true
+        val url = NSURL.fileURLWithPath(path)
+        val players = (0 until 3).mapNotNull {
+            runCatching {
+                AVAudioPlayer(contentsOfURL = url, error = null).also { p -> p.prepareToPlay() }
+            }.getOrNull()
         }
-        // 加载特殊键
-        pressSpaceId = loadSound("$bundlePath/${dir}_press_SPACE.mp3")
-        pressEnterId = loadSound("$bundlePath/${dir}_press_ENTER.mp3")
-        pressBackspaceId = loadSound("$bundlePath/${dir}_press_BACKSPACE.mp3")
-        // 加载 release
-        releaseGenericId = loadSound("$bundlePath/${dir}_release_GENERIC.mp3")
-        releaseSpaceId = loadSound("$bundlePath/${dir}_release_SPACE.mp3")
-        releaseEnterId = loadSound("$bundlePath/${dir}_release_ENTER.mp3")
-        releaseBackspaceId = loadSound("$bundlePath/${dir}_release_BACKSPACE.mp3")
+        if (players.isEmpty()) return false
+        pools[path] = SoundPool(players)
+        return true
+    }
+
+    private fun playPath(path: String) {
+        if (path.isEmpty()) return
+        pools[path]?.play()
     }
 
     override fun playPress(usage: Int) {
         if (muted) return
-        val id = when (usage) {
-            0x2C -> pressSpaceId
-            0x28 -> pressEnterId
-            0x2A -> pressBackspaceId
-            else -> {
-                if (pressGenericIds.isEmpty()) return
-                pressGenericIds.random()
-            }
+        when (usage) {
+            0x2C -> playPath(pressSpacePath)
+            0x28 -> playPath(pressEnterPath)
+            0x2A -> playPath(pressBackspacePath)
+            else -> playPath(pressGenericPaths.randomOrNull().orEmpty())
         }
-        if (id != 0u) AudioServicesPlaySystemSound(id)
     }
 
     override fun playRelease(usage: Int) {
         if (muted) return
-        val id = when (usage) {
-            0x2C -> releaseSpaceId
-            0x28 -> releaseEnterId
-            0x2A -> releaseBackspaceId
-            else -> releaseGenericId
+        when (usage) {
+            0x2C -> playPath(releaseSpacePath)
+            0x28 -> playPath(releaseEnterPath)
+            0x2A -> playPath(releaseBackspacePath)
+            else -> playPath(releaseGenericPath)
         }
-        if (id != 0u) AudioServicesPlaySystemSound(id)
     }
 
     override fun setMuted(muted: Boolean) {
@@ -120,31 +145,7 @@ private class IosKeyClickPlayer : KeyClickPlayer {
     }
 
     fun release() {
-        pressGenericIds.forEach { AudioServicesDisposeSystemSoundID(it) }
-        pressGenericIds.clear()
-        if (pressSpaceId != 0u) AudioServicesDisposeSystemSoundID(pressSpaceId)
-        if (pressEnterId != 0u) AudioServicesDisposeSystemSoundID(pressEnterId)
-        if (pressBackspaceId != 0u) AudioServicesDisposeSystemSoundID(pressBackspaceId)
-        if (releaseGenericId != 0u) AudioServicesDisposeSystemSoundID(releaseGenericId)
-        if (releaseSpaceId != 0u) AudioServicesDisposeSystemSoundID(releaseSpaceId)
-        if (releaseEnterId != 0u) AudioServicesDisposeSystemSoundID(releaseEnterId)
-        if (releaseBackspaceId != 0u) AudioServicesDisposeSystemSoundID(releaseBackspaceId)
-    }
-
-    private fun loadSound(path: String): SystemSoundID {
-        val pathBytes = path.encodeToByteArray()
-        val cfUrl = pathBytes.usePinned { pinned ->
-            CFURLCreateFromFileSystemRepresentation(
-                allocator = null,
-                buffer = pinned.addressOf(0).reinterpret<UByteVarOf<kotlin.UByte>>(),
-                bufLen = pathBytes.size.toLong(),
-                isDirectory = false,
-            )
-        } ?: return 0u
-        return memScoped {
-            val idVar = alloc<UIntVar>()
-            val status = AudioServicesCreateSystemSoundID(cfUrl, idVar.ptr)
-            if (status == 0) idVar.value else 0u
-        }
+        pools.values.forEach { it.dispose() }
+        pools.clear()
     }
 }

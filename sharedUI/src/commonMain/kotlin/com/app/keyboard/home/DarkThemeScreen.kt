@@ -12,6 +12,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.app.keyboard.i18n.t
 
 @Composable
 fun DarkThemeScreen(
@@ -30,7 +31,7 @@ fun DarkThemeScreen(
         SettingsCardGroup(
             items = listOf(
                 SettingsItemData(
-                    title = "System",
+                    title = t("跟随系统", "System"),
                     action = {
                         RadioButton(
                             selected = themeMode == 0,
@@ -40,7 +41,7 @@ fun DarkThemeScreen(
                     onClick = { themeState.updateThemeMode(0) },
                 ),
                 SettingsItemData(
-                    title = "Off",
+                    title = t("关", "Off"),
                     action = {
                         RadioButton(
                             selected = themeMode == 1,
@@ -50,7 +51,7 @@ fun DarkThemeScreen(
                     onClick = { themeState.updateThemeMode(1) },
                 ),
                 SettingsItemData(
-                    title = "On",
+                    title = t("开", "On"),
                     action = {
                         RadioButton(
                             selected = themeMode == 2,
@@ -63,11 +64,11 @@ fun DarkThemeScreen(
         )
 
         SettingsCardGroup(
-            title = "Additional settings",
+            title = t("其他设置", "Additional settings"),
             items = listOf(
                 SettingsItemData(
-                    title = "High contrast dark mode",
-                    subtitle = "Pitch black dark theme for devices with OLED display",
+                    title = t("高对比度深色模式", "High contrast dark mode"),
+                    subtitle = t("适合 OLED 屏幕的纯黑深色主题", "Pitch black dark theme for devices with OLED display"),
                     icon = {
                         Icon(
                             HomeIcons.DarkMode,

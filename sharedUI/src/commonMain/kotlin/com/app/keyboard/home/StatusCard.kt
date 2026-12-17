@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.keyboard.ble.model.BleSelectionUiState
+import com.app.keyboard.i18n.t
 
 /**
  * bluke-main 深色配色。
@@ -235,7 +236,7 @@ fun StatusCard(
             ) {
                 Icon(
                     imageVector = HomeIcons.Bluetooth,
-                    contentDescription = "Bluetooth",
+                    contentDescription = t("蓝牙", "Bluetooth"),
                     tint = LocalHomeColors.current.onSurfaceVariant,
                     modifier = Modifier.size(24.dp),
                 )
@@ -243,13 +244,13 @@ fun StatusCard(
             Spacer(Modifier.width(16.dp))
             Column {
                 Text(
-                    text = if (isScanning) "Scanning..." else "Ready to Scan",
+                    text = if (isScanning) t("扫描中…", "Scanning...") else t("准备扫描", "Ready to Scan"),
                     color = LocalHomeColors.current.onSurface,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Scan nearby devices",
+                    text = t("扫描附近设备", "Scan nearby devices"),
                     color = LocalHomeColors.current.onSurfaceVariant,
                     fontSize = 13.sp,
                 )
@@ -279,11 +280,11 @@ fun StatusCard(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = when {
-                        isConnected -> "Connected"
-                        isScanning -> "Scanning"
-                        bluetoothOff -> "Bluetooth Off"
-                        uiState.isBluetoothEnabled -> "Ready"
-                        else -> "Offline"
+                        isConnected -> t("已连接", "Connected")
+                        isScanning -> t("扫描中", "Scanning")
+                        bluetoothOff -> t("蓝牙已关闭", "Bluetooth Off")
+                        uiState.isBluetoothEnabled -> t("就绪", "Ready")
+                        else -> t("离线", "Offline")
                     },
                     color = LocalHomeColors.current.onSurface,
                     fontSize = 13.sp,
@@ -316,12 +317,12 @@ private fun EnableBluetoothButton(onClick: () -> Unit) {
     ) {
         Icon(
             HomeIcons.Bluetooth,
-            contentDescription = "Enable Bluetooth",
+            contentDescription = t("开启蓝牙", "Enable Bluetooth"),
             tint = LocalHomeColors.current.onTertiaryContainer,
             modifier = Modifier.size(16.dp),
         )
         Text(
-            "Enable Bluetooth",
+            t("开启蓝牙", "Enable Bluetooth"),
             color = LocalHomeColors.current.onTertiaryContainer,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
@@ -345,13 +346,13 @@ private fun ScanButton(isScanning: Boolean, onClick: () -> Unit) {
     ) {
         Icon(
             imageVector = if (isScanning) HomeIcons.Close else HomeIcons.Play,
-            contentDescription = if (isScanning) "Stop" else "Scan",
+            contentDescription = if (isScanning) t("停止", "Stop") else t("扫描", "Scan"),
             tint = if (isScanning) LocalHomeColors.current.onErrorContainer
             else LocalHomeColors.current.onPrimaryContainer,
             modifier = Modifier.size(16.dp),
         )
         Text(
-            text = if (isScanning) "Stop" else "Scan",
+            text = if (isScanning) t("停止", "Stop") else t("扫描", "Scan"),
             color = if (isScanning) LocalHomeColors.current.onErrorContainer
             else LocalHomeColors.current.onPrimaryContainer,
             fontSize = 14.sp,

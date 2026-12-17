@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.app.keyboard.prefs.AppPreferences
+import com.app.keyboard.i18n.t
 
 private const val GITHUB_URL = "https://github.com/arnav-kr/Bluke"
 private const val EMAIL_URL = "mailto:bluke@arnv.dev"
@@ -80,13 +81,13 @@ fun AboutScreen(
 
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "Bluke",
+            text = t("键盘", "Keyboard"),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = LocalHomeColors.current.onSurface,
         )
         Text(
-            text = "Version $version",
+            text = t("版本 $version", "Version $version"),
             style = MaterialTheme.typography.bodyLarge,
             color = LocalHomeColors.current.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp),
@@ -95,14 +96,14 @@ fun AboutScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SocialChip(
                 icon = HomeIcons.Code,
-                label = "GitHub",
+                label = t("GitHub", "GitHub"),
                 containerColor = LocalHomeColors.current.primaryContainer,
                 contentColor = LocalHomeColors.current.onPrimaryContainer,
                 onClick = { openUrl(GITHUB_URL) },
             )
             SocialChip(
                 icon = HomeIcons.Email,
-                label = "Email",
+                label = t("邮件", "Email"),
                 containerColor = LocalHomeColors.current.primaryContainer,
                 contentColor = LocalHomeColors.current.onPrimaryContainer,
                 onClick = { openUrl(EMAIL_URL) },
@@ -111,7 +112,7 @@ fun AboutScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Developer") {
+        SettingsGroup(title = t("开发者", "Developer")) {
             Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -157,14 +158,14 @@ fun AboutScreen(
                 ) {
                     SocialChip(
                         icon = HomeIcons.Code,
-                        label = "GitHub",
+                        label = t("GitHub", "GitHub"),
                         containerColor = LocalHomeColors.current.secondaryContainer,
                         contentColor = LocalHomeColors.current.onSecondaryContainer,
                         onClick = { openUrl("https://github.com/arnav-kr") },
                     )
                     SocialChip(
                         icon = HomeIcons.Coffee,
-                        label = "Buy Me a Coffee",
+                        label = t("请我喝杯咖啡", "Buy Me a Coffee"),
                         containerColor = LocalHomeColors.current.tertiaryContainer,
                         contentColor = LocalHomeColors.current.onTertiaryContainer,
                         onClick = { openUrl("https://buymeacoffee.com/arnavkr") },
@@ -174,27 +175,27 @@ fun AboutScreen(
         }
 
         SettingsCardGroup(
-            title = "App",
+            title = t("应用", "App"),
             items = listOf(
                 SettingsItemData(
-                    title = "Changelogs",
-                    subtitle = "History of all the changes made to the app",
+                    title = t("更新日志", "Changelogs"),
+                    subtitle = t("应用的全部更新记录", "History of all the changes made to the app"),
                     icon = {
                         Icon(HomeIcons.History, null, tint = LocalHomeColors.current.primary)
                     },
                     onClick = { openUrl("$GITHUB_URL/releases") },
                 ),
                 SettingsItemData(
-                    title = "Licenses",
-                    subtitle = "View the licenses that the app and libraries are using",
+                    title = t("开源许可", "Licenses"),
+                    subtitle = t("查看应用与第三方库使用的许可", "View the licenses that the app and libraries are using"),
                     icon = {
                         Icon(HomeIcons.Policy, null, tint = LocalHomeColors.current.primary)
                     },
                     onClick = { onNavigate(SettingsDestination.LICENSES) },
                 ),
                 SettingsItemData(
-                    title = "Report issue",
-                    subtitle = "Report any issue or bug you have encountered while using the app",
+                    title = t("反馈问题", "Report issue"),
+                    subtitle = t("报告使用过程中遇到的任何问题或缺陷", "Report any issue or bug you have encountered while using the app"),
                     icon = {
                         Icon(HomeIcons.BugReport, null, tint = LocalHomeColors.current.primary)
                     },
@@ -203,8 +204,8 @@ fun AboutScreen(
                     },
                 ),
                 SettingsItemData(
-                    title = "Feature request",
-                    subtitle = "If you have any ideas or suggestions for the app, let us know",
+                    title = t("功能建议", "Feature request"),
+                    subtitle = t("对应用有任何想法或建议，欢迎告诉我们", "If you have any ideas or suggestions for the app, let us know"),
                     icon = {
                         Icon(HomeIcons.Lightbulb, null, tint = LocalHomeColors.current.primary)
                     },

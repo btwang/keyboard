@@ -46,12 +46,17 @@ import androidx.compose.ui.unit.sp
 import com.app.keyboard.ble.BleDeviceSelectionController
 import com.app.keyboard.ble.model.BleConnectionState
 import com.app.keyboard.ble.model.BleDevice
+import com.app.keyboard.ble.model.BleScanState
+import com.app.keyboard.ble.model.ScanFilter
+import com.app.keyboard.ble.model.isTargetDeviceName
 import com.app.keyboard.ble.model.connectedDeviceName
 import com.app.keyboard.hid.HidInputController
 import com.app.keyboard.prefs.PrefKeys
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import com.app.keyboard.i18n.t
+import com.app.keyboard.i18n.LocaleState
 
 /**
  * 应用主界面（KMP 共享）。
@@ -66,22 +71,27 @@ fun HomeScreen(
     prefs: com.app.keyboard.prefs.AppPreferences,
     onEnableBluetooth: (() -> Unit)? = null,
 ) {
+    // 启动时恢复上次选择的界面语言
+    remember { LocaleState.load(prefs.getString(com.app.keyboard.prefs.PrefKeys.LANGUAGE)) }
+    // 启动时恢复连接方式（BLE 只认 XP_ 外设 / 经典 HID 不过滤）
+    remember {
+        ScanFilter.setRestrict(
+            prefs.getString(com.app.keyboard.prefs.PrefKeys.CONNECT_MODE) !=
+                com.app.keyboard.prefs.PrefKeys.CONNECT_MODE_CLASSIC,
+        )
+    }
     val uiState by controller.uiState.collectAsState()
     val isConnected = uiState.connectionState is BleConnectionState.Connected
     val lockState by controller.repository.lockState.collectAsState()
 
     val themeState = remember { HomeThemeState(prefs) }
 
-    var inputMode by remember {
-        mutableStateOf(InputMode.fromId(prefs.getInt(PrefKeys.LAUNCH_MODE, InputMode.KEYBOARD.id)))
-    }
+    // 启动后直接进键盘页面，不再停在设备列表
+    var inputMode by remember { mutableStateOf(InputMode.KEYBOARD) }
     var previewMode by remember { mutableStateOf<InputMode?>(null) }
-    var inKeyboardMode by remember { mutableStateOf(false) }
+    var inKeyboardMode by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
     val keyClickPlayer = com.app.keyboard.sound.rememberKeyClickPlayer()
-    val autoConnectAttempted = remember { mutableStateOf(false) }
-    // 启动自动连接成功后，需要自动进入键盘
-    var autoEnterOnConnect by remember { mutableStateOf(false) }
     // 键盘页内断开后的重连阶段：NONE 正常 / AUTO 自动重连中 / MANUAL 超时等手动
     var reconnectPhase by remember { mutableStateOf(ReconnectPhase.NONE) }
     var reconnectSession by remember { mutableStateOf(0) }
@@ -92,28 +102,30 @@ fun HomeScreen(
         prefs.putString(PrefKeys.LAST_DEVICE_ID, device.id)
         prefs.putString(PrefKeys.LAST_DEVICE_NAME, device.name)
     }
-    // 启动后自动连接最后一次设备：凭保存的 id 直接发起，不依赖已配对列表
+    // 启动后自动发现并连接：只认 XP_ 开头的键盘，扫到就直接连，扫不到就继续扫
     LaunchedEffect(uiState.isBluetoothEnabled) {
-        if (autoConnectAttempted.value) return@LaunchedEffect
         if (!uiState.isBluetoothEnabled) return@LaunchedEffect
-        autoConnectAttempted.value = true
-        if (!prefs.getBoolean(PrefKeys.AUTO_CONNECT, true)) return@LaunchedEffect
-        val lastId = prefs.getString(PrefKeys.LAST_DEVICE_ID, null) ?: return@LaunchedEffect
-        val lastName = prefs.getString(PrefKeys.LAST_DEVICE_NAME, null) ?: "Device"
-        autoEnterOnConnect = true
-        controller.connect(BleDevice(id = lastId, name = lastName, rssi = 0))
-    }
-    // 启动自动连接结果：成功直接进键盘，失败停留连接页
-    LaunchedEffect(uiState.connectionState) {
-        if (!autoEnterOnConnect) return@LaunchedEffect
-        when (uiState.connectionState) {
-            is BleConnectionState.Connected -> {
-                autoEnterOnConnect = false
-                inputMode = InputMode.KEYBOARD
-                inKeyboardMode = true
+        if (controller.repository.connectionState.value is BleConnectionState.Connected) return@LaunchedEffect
+        controller.startScan()
+        while (inKeyboardMode) {
+            val conn = controller.repository.connectionState.value
+            if (conn is BleConnectionState.Connected) {
+                controller.stopScan()
+                break
             }
-            is BleConnectionState.Failed -> autoEnterOnConnect = false
-            else -> Unit
+            if (conn is BleConnectionState.Connecting) {
+                delay(400)
+                continue
+            }
+            val target = controller.repository.scannedDevices.value
+                .firstOrNull { it.name.isTargetDeviceName() }
+            if (target != null) {
+                controller.connect(target)
+            } else if (controller.repository.scanState.value !is BleScanState.Scanning) {
+                // 一轮扫描结束仍未发现目标，接着扫下一轮
+                controller.startScan()
+            }
+            delay(500)
         }
     }
 
@@ -218,10 +230,10 @@ fun HomeScreen(
             if (showSettings) {
                 SettingsHost(prefs = prefs, themeState = themeState, controller = controller, onClose = { showSettings = false })
             } else if (previewMode != null) {
-                // 未连接时的预览模式
+                // 未连接时打开的主界面：状态一律显示「未连接」，不再标注「预览」
                 InputModeScreen(
                     mode = previewMode ?: inputMode,
-                    deviceName = "Preview",
+                    deviceName = t("未连接", "Not connected"),
                     isConnected = false,
                     lockState = lockState,
                     hidController = controller.hidController,
@@ -239,10 +251,11 @@ fun HomeScreen(
                 // 键盘模式（已连接或断开后都停留在键盘页面，不自动退出）
                 InputModeScreen(
                     mode = inputMode,
-                    deviceName = when {
-                        isConnected -> uiState.connectedDeviceName() ?: "Connected"
-                        reconnectPhase == ReconnectPhase.AUTO -> "Reconnecting..."
-                        else -> "Disconnected"
+                    deviceName = if (isConnected) {
+                        uiState.connectedDeviceName() ?: t("已连接", "Connected")
+                    } else {
+                        // 没连上（含还在扫描）统一显示 Not connected
+                        t("未连接", "Not connected")
                     },
                     isConnected = isConnected,
                     lockState = lockState,
@@ -290,6 +303,15 @@ fun HomeScreen(
                         }
                     },
                     onLeave = { controller.stopScan() },
+                    // 进入设备页自动扫描一次：未连接且当前不在扫描中时发起
+                    onAutoScan = {
+                        // 设置里「自动扫描」开启时，进入设备页发起一轮扫描
+                        if (prefs.getBoolean(PrefKeys.AUTO_SCAN, true) &&
+                            controller.repository.scanState.value !is BleScanState.Scanning
+                        ) {
+                            controller.startScan()
+                        }
+                    },
                     onEnableBluetooth = onEnableBluetooth,
                 )
             }
@@ -308,18 +330,36 @@ private fun DeviceListScreen(
     onRemoveBonded: (com.app.keyboard.ble.model.BleDevice) -> Unit,
     onLaunch: (InputMode) -> Unit,
     onLeave: () -> Unit,
+    onAutoScan: () -> Unit = {},
     onEnableBluetooth: (() -> Unit)? = null,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
+    // 页面是否在前台：回到前台立即扫描，切后台停止（onLeave）
+    var screenActive by remember { mutableStateOf(true) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) onLeave()
+            when (event) {
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> {
+                    screenActive = true
+                    onAutoScan()
+                }
+                Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_PAUSE -> {
+                    screenActive = false
+                    onLeave()
+                }
+                else -> Unit
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             onLeave()
         }
+    }
+    // 进入设备页只自动扫描一次（不循环补扫），需要刷新时用户点「扫描」
+    LaunchedEffect(Unit) {
+        delay(300)
+        onAutoScan()
     }
     var pairedExpanded by remember { mutableStateOf(true) }
     var discoveredExpanded by remember { mutableStateOf(true) }
@@ -332,7 +372,8 @@ private fun DeviceListScreen(
         false,
     )
     val hideUnknown = prefs.getBoolean("hide_unknown", false)
-    val hideUnlikely = prefs.getBoolean("hide_unsupported", true)
+    // 默认不过滤：扫描到的设备一律显示（用户可在 Behaviour 里手动打开过滤）
+    val hideUnlikely = prefs.getBoolean("hide_unsupported", false)
     val connState = uiState.connectionState
 
     // 连接中/已连接/断开中作为 ACTIVE CONNECTION；未连接或连接失败设备留在 PAIRED DEVICES
@@ -345,13 +386,13 @@ private fun DeviceListScreen(
     }
     // 活动目标 id（连接中/已连接时用于从 PAIRED DEVICES 剔除及行内状态展示）
     val activeId = uiState.connectionTargetId ?: activeTarget?.id
-    val bondedIds = uiState.bondedDevices.map { it.id }.toSet()
     val idleBonded = uiState.bondedDevices
         .filter { it.id != activeId }
         .filter { it.passesDeviceListFilter(hideUnknown, hideUnlikely) }
+    // 所有实际扫描到的设备都进 DISCOVERED DEVICES：只剔除当前活动连接（它在 ACTIVE CONNECTION 里），
+    // 不再按"是否已配对"、也不再按设备分类过滤。
     val idleDiscovered = uiState.devices
-        .filter { it.id != activeId && it.id !in bondedIds }
-        .filter { it.passesDeviceListFilter(hideUnknown, hideUnlikely) }
+        .filter { it.id != activeId }
 
     Box(modifier = Modifier.fillMaxSize()) {
         // 中间可滚动内容（为固定顶栏与底部悬浮栏预留空间）
@@ -374,7 +415,7 @@ private fun DeviceListScreen(
             // ACTIVE CONNECTION（有活动目标时置顶，独立全圆角卡片）
             activeTarget?.let { target ->
                 Column {
-                    SectionTitle("ACTIVE CONNECTION")
+                    SectionTitle(t("当前连接", "ACTIVE CONNECTION"))
                     DeviceRow(
                         device = target,
                         connectionState = connState,
@@ -392,8 +433,8 @@ private fun DeviceListScreen(
             if (idleBonded.isNotEmpty()) {
                 Column {
                     CollapsibleSectionHeader(
-                        title = "PAIRED DEVICES",
-                        count = "${idleBonded.size} devices",
+                        title = t("已配对设备", "PAIRED DEVICES"),
+                        count = t("${idleBonded.size} 个设备", "${idleBonded.size} devices"),
                         expanded = pairedExpanded,
                         onClick = { pairedExpanded = !pairedExpanded },
                     )
@@ -421,8 +462,8 @@ private fun DeviceListScreen(
             if (idleDiscovered.isNotEmpty()) {
                 Column {
                     CollapsibleSectionHeader(
-                        title = "DISCOVERED DEVICES",
-                        count = "${idleDiscovered.size} found",
+                        title = t("已发现设备", "DISCOVERED DEVICES"),
+                        count = t("${idleDiscovered.size} 个", "${idleDiscovered.size} found"),
                         expanded = discoveredExpanded,
                         onClick = { discoveredExpanded = !discoveredExpanded },
                     )
@@ -464,14 +505,14 @@ private fun DeviceListScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Bluke",
+                text = t("键盘", "Keyboard"),
                 color = LocalHomeColors.current.onSurface,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
             )
             Icon(
                 imageVector = HomeIcons.Settings,
-                contentDescription = "Settings",
+                contentDescription = t("设置", "Settings"),
                 tint = LocalHomeColors.current.onSurfaceVariant,
                 modifier = Modifier
                     .size(28.dp)
@@ -516,7 +557,7 @@ private fun DeviceListScreen(
                 ) {
                     Icon(
                         imageVector = launchMode.launchIcon(),
-                        contentDescription = "Cycle Input Mode",
+                        contentDescription = t("切换输入模式", "Cycle Input Mode"),
                         tint = LocalHomeColors.current.onSecondaryContainer,
                         modifier = Modifier.size(26.dp),
                     )
@@ -536,7 +577,7 @@ private fun DeviceListScreen(
                 ) {
                     Icon(
                         imageVector = HomeIcons.ArrowUp,
-                        contentDescription = "Launch",
+                        contentDescription = t("启动", "Launch"),
                         tint = LocalHomeColors.current.onPrimary,
                         modifier = Modifier.size(24.dp),
                     )
@@ -562,10 +603,10 @@ private fun InputMode.launchIcon() = when (this) {
 }
 
 private fun InputMode.launchLabel() = when (this) {
-    InputMode.KEYBOARD -> "Launch Keyboard"
-    InputMode.TOUCHPAD -> "Launch Touchpad"
-    InputMode.GAMEPAD -> "Launch Gamepad"
-    InputMode.MEDIA -> "Launch Multimedia"
+    InputMode.KEYBOARD -> t("打开键盘", "Launch Keyboard")
+    InputMode.TOUCHPAD -> t("打开触控板", "Launch Touchpad")
+    InputMode.GAMEPAD -> t("打开手柄", "Launch Gamepad")
+    InputMode.MEDIA -> t("打开多媒体", "Launch Multimedia")
 }
 
 /** 键盘页内断开后的重连阶段 */

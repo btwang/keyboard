@@ -21,7 +21,11 @@ actual fun getMainViewController(): Any = ComposeUIViewController {
             requestPermissions = {
                 // iOS 蓝牙权限在 CBCentralManager init 时由系统弹窗
             },
-            checkPermissions = { true },
+            checkPermissions = {
+                // 读取系统蓝牙授权状态：未决定/拒绝时为 false，允许后为 true
+                platform.CoreBluetooth.CBManager.authorization ==
+                    platform.CoreBluetooth.CBManagerAuthorizationAllowedAlways
+            },
             onComplete = { hasSeenOnboarding = true },
         )
     } else {
