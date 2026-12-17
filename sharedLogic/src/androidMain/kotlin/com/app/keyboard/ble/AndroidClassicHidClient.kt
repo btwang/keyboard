@@ -104,7 +104,7 @@ internal class AndroidClassicHidClient(
                     _connectionState.value = BleConnectionState.Failed(device, "配对失败或被拒绝，请重试")
                     return@launch
                 }
-                // 对齐原始 旧版：单次 10 秒超时，最多 3 次，间隔 500ms 递增
+                // 对齐上游：单次 10 秒超时，最多 3 次，间隔 500ms 递增
                 var connected = false
                 var commandRejected = false
                 for (attempt in 1..CONNECT_MAX_ATTEMPTS) {
@@ -567,7 +567,7 @@ internal class AndroidClassicHidClient(
         private const val PROXY_TIMEOUT_MS = 8_000L
         private const val REGISTER_TIMEOUT_MS = 8_000L
         private const val BOND_TIMEOUT_MS = 30_000L
-        // 对齐原始 旧版 HidConnectionCoordinator：单次 10 秒、最多 3 次、间隔 500ms 递增
+        // 对齐上游 HidConnectionCoordinator：单次 10 秒、最多 3 次、间隔 500ms 递增
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val CONNECT_MAX_ATTEMPTS = 3
         private const val CONNECT_RETRY_DELAY_MS = 500L

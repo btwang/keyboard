@@ -257,7 +257,7 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
     }
 
     /**
-     * 发起一次连接尝试并启动 10 秒看门狗。超时后按原始 旧版 规则重试，最多 3 次。
+     * 发起一次连接尝试并启动 10 秒看门狗。超时后按上游 规则重试，最多 3 次。
      */
     private fun beginConnectAttempt(device: BleDevice, peripheral: CBPeripheral) {
         repository.notifyConnectionState(BleConnectionState.Connecting(device))
@@ -804,7 +804,7 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         private const val SETTLE_MS = 24L
         private const val WRITE_TIMEOUT_MS = 200L
         private const val DISCONNECT_RELEASE_MS = 500L
-        // 对齐原始 旧版 HidConnectionCoordinator：单次 10 秒、最多 3 次、间隔 500ms 递增
+        // 对齐上游 HidConnectionCoordinator：单次 10 秒、最多 3 次、间隔 500ms 递增
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val CONNECT_MAX_ATTEMPTS = 3
         private const val CONNECT_RETRY_DELAY_MS = 500L
