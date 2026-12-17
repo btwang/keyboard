@@ -32,3 +32,5 @@ DEVELOPMENT-GUIDE.md
 *.apk
 .env
 .env.*
+
+ble-benchmark-report.md
