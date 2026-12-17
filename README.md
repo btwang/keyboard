@@ -39,6 +39,12 @@ Android 手机（HID Device）──经典蓝牙 BR/EDR (BluetoothHidDevice)─�
 
 Android additionally supports a second link that needs **no dongle**: the phone registers itself as a **classic Bluetooth HID device** (`BluetoothHidDevice`, keyboard + mouse + gamepad + media descriptor) and connects straight to a PC, TV or car head unit acting as HID host. Enable it via Settings → Connection → **Classic HID**; the `XP_` name filter is then dropped so ordinary Bluetooth hosts show up. Pair the target first, then connect from the app. This path is Android-only — iOS exposes no classic HID device profile, so the iOS build still requires the BLE dongle.
 
+## 界面
+
+键盘主界面（Android 实机，已连接接收器 `XP_E2285B`）：顶部为连接状态、修饰键状态、键盘布局与音效，下方整屏为键位区。
+
+![键盘主界面](docs/images/keyboard-android.png)
+
 ## 架构
 
 ```
