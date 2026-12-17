@@ -46,9 +46,9 @@ SwiftUI
 
 ## 开发方式 / How it was built
 
-本项目的代码主要由 AI 编程助手（大语言模型代码生成）完成，需求定义、技术方案取舍、真机联调与验收由维护者 xpwang 负责；所有改动均经人工审阅，并在 Android 与 iOS 真机上验证后才提交。因此代码风格与实现细节可能带有明显的机器生成痕迹，请以实际行为和测试结果为准。
+本项目的代码主要由 AI 编程助手（大语言模型代码生成）完成。代码未经人工逐行审阅，仅在 Android 与 iOS 真机上做过实际使用层面的功能验证。使用前请自行评估风险，不建议用于对可靠性、安全性有严格要求的场景。
 
-Most of the code in this project was written with an AI coding assistant. Requirements, technical decisions, on-device integration and acceptance testing were handled by the maintainer, xpwang. Every change is human-reviewed and verified on real Android and iOS devices before it is committed. Expect a machine-generated flavour in parts of the code; judge it by behaviour and test results rather than by style.
+Most of the code in this project was written with an AI coding assistant. It has not been reviewed line by line by a human; it has only been validated functionally through real use on Android and iOS devices. Assess the risks yourself before using it, and avoid it for anything with strict reliability or security requirements.
 
 ## 许可 / License
 
