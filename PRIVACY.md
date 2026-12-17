@@ -1,8 +1,8 @@
 # 隐私政策 / Privacy Policy
 
 **应用名称 / App**：键盘（Keyboard）
-**开发者 / Developer**：[填你的名字或公司名]
-**联系方式 / Contact**：[填你的邮箱]
+**开发者 / Developer**：xpwang
+**联系方式 / Contact**：wxp24@126.com
 **生效日期 / Effective date**：2026-12-17
 
 ---
@@ -60,7 +60,7 @@ Android 11 及更早版本把“扫描蓝牙设备”归类为位置相关能力
 
 ### 10. 联系方式
 
-对本政策有疑问：[填你的邮箱]
+对本政策有疑问：wxp24@126.com
 
 ---
 
@@ -117,4 +117,4 @@ If a future version introduces any data-related capability, this policy will be 
 
 ### 10. Contact
 
-Questions about this policy: [your email]
+Questions about this policy: wxp24@126.com
