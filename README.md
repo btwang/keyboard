@@ -44,6 +44,12 @@ SwiftUI
 # iOS：Xcode 打开 iosApp（自动编译 SharedLogic.framework）
 ```
 
+## 开发方式 / How it was built
+
+本项目的代码主要由 AI 编程助手（大语言模型代码生成）完成，需求定义、技术方案取舍、真机联调与验收由维护者 xpwang 负责；所有改动均经人工审阅，并在 Android 与 iOS 真机上验证后才提交。因此代码风格与实现细节可能带有明显的机器生成痕迹，请以实际行为和测试结果为准。
+
+Most of the code in this project was written with an AI coding assistant. Requirements, technical decisions, on-device integration and acceptance testing were handled by the maintainer, xpwang. Every change is human-reviewed and verified on real Android and iOS devices before it is committed. Expect a machine-generated flavour in parts of the code; judge it by behaviour and test results rather than by style.
+
 ## 许可 / License
 
 本项目以 **GNU Affero General Public License v3.0（AGPL-3.0）** 发布，全文见 [`LICENSE`](LICENSE)。
