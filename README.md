@@ -12,6 +12,17 @@
 - **细节开关**：启动时重连、自动扫描（单轮）、隐藏无名设备、显示 MAC 地址、动态取色、深色与高对比、触感反馈、按键灵敏度、屏幕方向
 - 内置 **BLE 压力测试**页，用于排查吞吐与 Notify 表现
 
+## 下载
+
+Android 安装包见 [Releases](https://github.com/btwang/keyboard/releases/latest)：
+
+- 文件名 `keyboard-android-1.0.apk`（约 10 MB，versionName 1.0 / versionCode 1）
+- 直链：<https://github.com/btwang/keyboard/releases/download/v1.0/keyboard-android-1.0.apk>
+- debug 证书签名，安装时需在系统里允许「安装未知来源应用」；仓库目前为 private，需登录 GitHub 账号才能下载
+- 需要 Android 7.0（API 24）及以上，经典 HID 链路另需 Android 9（API 28）及以上
+
+iOS 端暂不提供分发包（AGPL 与 App Store 条款冲突，见「许可」一节），只能自行编译安装。
+
 ## 使用前提：需要配套的 BLE 转 USB HID 接收器
 
 BLE 链路下，本应用**不是**把手机直接变成系统级蓝牙键盘，而是把手机当输入设备，通过 BLE 把按键报文透传给一只 **BLE 透传 USB HID dongle（接收器）**，由接收器以标准 USB HID 键盘/鼠标的身份把输入交给电脑。
