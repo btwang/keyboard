@@ -147,26 +147,6 @@ fun AboutScreen(
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                androidx.compose.material3.HorizontalDivider(
-                    color = LocalHomeColors.current.onSurfaceVariant.copy(alpha = 0.12f),
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SocialChip(
-                        icon = HomeIcons.BugReport,
-                        label = t("问题反馈", "Issues"),
-                        containerColor = LocalHomeColors.current.tertiaryContainer,
-                        contentColor = LocalHomeColors.current.onTertiaryContainer,
-                        onClick = { openUrl("$GITHUB_URL/issues") },
-                    )
-                }
             }
         }
 
