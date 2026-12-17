@@ -115,7 +115,7 @@ fun AboutScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = t("原作者", "Original author")) {
+        SettingsGroup(title = t("开发者", "Developer")) {
             Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -135,13 +135,13 @@ fun AboutScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Arnav Kumar",
+                            "xpwang",
                             style = MaterialTheme.typography.titleMedium,
                             color = LocalHomeColors.current.onSurface,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            "@arnav-kr",
+                            "@btwang",
                             style = MaterialTheme.typography.bodyMedium,
                             color = LocalHomeColors.current.onSurfaceVariant,
                         )
@@ -161,10 +161,17 @@ fun AboutScreen(
                 ) {
                     SocialChip(
                         icon = HomeIcons.Code,
-                        label = t("原项目", "Upstream"),
+                        label = t("GitHub", "GitHub"),
                         containerColor = LocalHomeColors.current.secondaryContainer,
                         contentColor = LocalHomeColors.current.onSecondaryContainer,
-                        onClick = { openUrl(UPSTREAM_URL) },
+                        onClick = { openUrl(GITHUB_URL) },
+                    )
+                    SocialChip(
+                        icon = HomeIcons.BugReport,
+                        label = t("问题反馈", "Issues"),
+                        containerColor = LocalHomeColors.current.tertiaryContainer,
+                        contentColor = LocalHomeColors.current.onTertiaryContainer,
+                        onClick = { openUrl("$GITHUB_URL/issues") },
                     )
                 }
             }
@@ -196,7 +203,7 @@ fun AboutScreen(
                         Icon(HomeIcons.BugReport, null, tint = LocalHomeColors.current.primary)
                     },
                     onClick = {
-                        openUrl("$GITHUB_URL/issues/new?template=bug_report.md")
+                        openUrl("$GITHUB_URL/issues/new")
                     },
                 ),
                 SettingsItemData(
@@ -206,11 +213,68 @@ fun AboutScreen(
                         Icon(HomeIcons.Lightbulb, null, tint = LocalHomeColors.current.primary)
                     },
                     onClick = {
-                        openUrl("$GITHUB_URL/issues/new?template=feature_request.md")
+                        openUrl("$GITHUB_URL/issues/new")
                     },
                 ),
             ),
         )
+
+        Spacer(Modifier.height(16.dp))
+
+        SettingsGroup(title = t("引用项目", "Based on")) {
+            Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 16.dp)
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(LocalHomeColors.current.secondaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            HomeIcons.Code,
+                            null,
+                            tint = LocalHomeColors.current.onSecondaryContainer,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Bluke",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = LocalHomeColors.current.onSurface,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            t("作者 Arnav Kumar（@arnav-kr）· AGPL-3.0", "by Arnav Kumar (@arnav-kr) · AGPL-3.0"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LocalHomeColors.current.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                androidx.compose.material3.HorizontalDivider(
+                    color = LocalHomeColors.current.onSurfaceVariant.copy(alpha = 0.12f),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SocialChip(
+                        icon = HomeIcons.Code,
+                        label = t("原项目", "Upstream"),
+                        containerColor = LocalHomeColors.current.secondaryContainer,
+                        contentColor = LocalHomeColors.current.onSecondaryContainer,
+                        onClick = { openUrl(UPSTREAM_URL) },
+                    )
+                }
+            }
+        }
 
         Spacer(Modifier.height(32.dp))
     }
