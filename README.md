@@ -43,3 +43,18 @@ SwiftUI
 ./gradlew :androidApp:assembleDebug   # Android
 # iOS：Xcode 打开 iosApp（自动编译 SharedLogic.framework）
 ```
+
+## 许可 / License
+
+本项目以 **GNU Affero General Public License v3.0（AGPL-3.0）** 发布，全文见 [`LICENSE`](LICENSE)。
+
+本作品是 [Bluke](https://github.com/arnav-kr/Bluke)（作者 Arnav Kumar，AGPL-3.0）的衍生作品；来源、衍生范围与修改说明见 [`NOTICE`](NOTICE)。
+
+- 重新分发二进制时，必须同时提供完整对应源码；源码地址：<https://github.com/btwang/keyboard>
+- 修改后的分发必须保留同样的 AGPL-3.0 许可，不得附加更严格的条款
+- 应用内「设置 → 关于 → 开源许可」内置了许可证全文，可离线查看
+- 隐私政策见 [`PRIVACY.md`](PRIVACY.md)
+
+This project is licensed under the GNU Affero General Public License v3.0.
+It is a derivative work of [Bluke](https://github.com/arnav-kr/Bluke) by Arnav
+Kumar; see [`NOTICE`](NOTICE) for provenance and the list of modifications.

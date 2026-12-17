@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Based on Bluke (https://github.com/arnav-kr/Bluke), AGPL-3.0.
+// Modified for this project by xpwang, 2026-12-17.
 package com.app.keyboard.home
 
 import androidx.compose.foundation.background
@@ -10,6 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import com.app.keyboard.i18n.t
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -97,6 +103,7 @@ fun LicensesScreen() {
     val openUrl = rememberOpenUrl()
     var searchQuery by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf(setOf<String>()) }
+    var showAgpl by remember { mutableStateOf(false) }
 
     val filtered = if (searchQuery.isBlank()) AllLibraries else AllLibraries.filter {
         it.name.contains(searchQuery, true) ||
@@ -190,9 +197,7 @@ fun LicensesScreen() {
                         "Full license text",
                         color = LocalHomeColors.current.primary,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable {
-                            openUrl("https://raw.githubusercontent.com/arnav-kr/Bluke/main/LICENSE")
-                        },
+                        modifier = Modifier.clickable { showAgpl = true },
                     )
                 }
             }
@@ -367,6 +372,45 @@ fun LicensesScreen() {
                 }
             }
             Spacer(Modifier.height(32.dp))
+        }
+    }
+
+    // 离线许可证全文：接收者随时可读到 AGPL-3.0 完整条款
+    if (showAgpl) {
+        Dialog(onDismissRequest = { showAgpl = false }) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = LocalHomeColors.current.surface,
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "GNU Affero General Public License v3.0",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = LocalHomeColors.current.onSurface,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(
+                            AgplLicenseText,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 10.sp,
+                            color = LocalHomeColors.current.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(
+                        onClick = { showAgpl = false },
+                        modifier = Modifier.align(Alignment.End),
+                    ) {
+                        Text(t("关闭", "Close"))
+                    }
+                }
+            }
         }
     }
 }

@@ -1,0 +1,51 @@
+Keyboard (键盘)
+Copyright (C) 2026 xpwang
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>.
+
+---
+
+## Upstream work / 上游作品
+
+This project is a derivative work of **Bluke** by Arnav Kumar.
+
+- Upstream: https://github.com/arnav-kr/Bluke
+- Upstream license: GNU Affero General Public License v3.0
+- Upstream author: Arnav Kumar (@arnav-kr, https://arnv.dev)
+
+The following parts originate from, or were ported and adapted from, Bluke:
+
+- Bluetooth HID layer: report encoding, send queue, key state machine, LED/lock
+  state parsing, BLE and Classic HID connection/retry behaviour
+- UI layer of the shared Compose Multiplatform module: keyboard, touchpad,
+  gamepad, media-remote and settings screens, theme and colour palettes,
+  component styling
+- Bundled key-click sound assets under `iosApp/iosApp/audio_flat/` and the
+  Android equivalent
+- Keyboard geometry definitions and the associated layout constants
+
+## Modifications
+
+Modified by xpwang, starting 2026-12-17. Changes include, but are not limited
+to: restructuring the Android-only code base into a Kotlin Multiplatform project
+with a shared logic and shared UI module; porting the UI from Android Views /
+Compose-for-Android to Compose Multiplatform; adding an iOS app built on
+CoreBluetooth; adding Chinese/English localisation; adding a connection-mode
+switch between BLE and Classic HID; adding a single-pass auto scan with its
+toggle; adding a device-name prefix filter; redesigning the application icon;
+and replacing the upstream branding with this project's own.
+
+## Third-party components
+
+Bundled libraries and their licenses are listed in the app under
+Settings → About → Licenses, together with the full text of this license.
