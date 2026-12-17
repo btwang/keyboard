@@ -20,6 +20,25 @@ Kotlin Multiplatform 蓝牙低功耗（BLE）键盘项目。
 
 This app is not a system-level Bluetooth keyboard. It streams HID reports over BLE to a dedicated **BLE-to-USB-HID dongle** (bridge service `0xFFE0`, characteristic `0xFFE1`), and the dongle presents itself to the host as a standard USB HID keyboard/mouse. The dongle must be plugged into the target computer; without it the app cannot control anything. In BLE mode the scan list is limited to dongles whose name starts with `XP_`; switch to Classic HID in Settings → Connection to drop that filter.
 
+## Android 经典蓝牙 HID 模式（无需接收器）
+
+Android 端还支持另一条链路：把手机直接注册成**经典蓝牙 HID 外设**，与电脑、电视、车机等经典蓝牙主设备配对后直接发送按键，**不需要 USB 接收器**。这条链路只存在于 Android。
+
+```
+Android 手机（HID Device）──经典蓝牙 BR/EDR (BluetoothHidDevice)──► 电脑 / 电视 / 车机（HID Host）
+```
+
+实现要点：
+
+- 通过系统 `BluetoothHidDevice` profile 注册一个复合 HID 描述符（键盘 + 鼠标 + 游戏手柄 + 媒体键），手机侧是 HID Device，对端是 HID Host；
+- 打开方式：在「设置 → 控制与连接 → 连接方式」切到 **Classic HID**，此时扫描不再过滤 `XP_` 前缀，能看到电脑、电视等普通蓝牙设备；
+- 配对/连接流程：先与目标设备在系统层面配对，再在 App 列表里点“连接”，成功后按键直接以系统 HID 报文发出，电脑侧免驱；
+- Report ID 由系统蓝牙栈在 `sendReport` 时按报文长度挑选，App 只负责组包，与 BLE 链路的编码逻辑共用 `HidWireEncoder`；
+- 与 BLE 模式互斥：同一时间只用一种连接方式，切回 BLE 模式后恢复只扫描 `XP_` 接收器；
+- **iOS 不支持这条链路**：iOS 没有对外提供经典蓝牙 HID Device profile，App Store 分发的 iOS 端只能用 BLE + 接收器的方式工作。
+
+Android additionally supports a second link that needs **no dongle**: the phone registers itself as a **classic Bluetooth HID device** (`BluetoothHidDevice`, keyboard + mouse + gamepad + media descriptor) and connects straight to a PC, TV or car head unit acting as HID host. Enable it via Settings → Connection → **Classic HID**; the `XP_` name filter is then dropped so ordinary Bluetooth hosts show up. Pair the target first, then connect from the app. This path is Android-only — iOS exposes no classic HID device profile, so the iOS build still requires the BLE dongle.
+
 ## 架构
 
 ```
