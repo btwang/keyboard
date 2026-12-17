@@ -1,10 +1,20 @@
 # Keyboard BLE（KMP）
 
-Kotlin Multiplatform 蓝牙低功耗（BLE）键盘项目。
+用 Kotlin Multiplatform 写的「手机变输入设备」App：把 Android / iOS 手机变成键盘、触控板、游戏手柄和多媒体遥控，用来操作电脑、电视、车机等主机。共享业务逻辑与 UI，双端各留一层薄壳。
+
+- **两种链路**：BLE + 专用 USB HID 接收器（双端可用）；经典蓝牙 HID 直连（仅 Android，无需接收器）
+- **四种输入形态**：键盘 / 触控板 / 手柄 / 多媒体
+- **7 种键盘布局**：经典 75%、标准 65%、HHKB 60%、均衡 65%、直列 75%、紧凑 75%、扩展 65%
+- **键盘主题**：内置主题 + 以任意主题为底生成可编辑副本
+- **按键音**：Cherry MX Browns/Blacks/Blues、Holy Pandas、Alpacas、Kailh Box Navies、Buckling Spring 等
+- **手柄兼容模式**：原生（Windows/Linux）/ 安卓 / 网页，切换即时生效、无需重连
+- **中英双语**：设置内可随时切换，首启为中文
+- **细节开关**：启动时重连、自动扫描（单轮）、隐藏无名设备、显示 MAC 地址、动态取色、深色与高对比、触感反馈、按键灵敏度、屏幕方向
+- 内置 **BLE 压力测试**页，用于排查吞吐与 Notify 表现
 
 ## 使用前提：需要配套的 BLE 转 USB HID 接收器
 
-本应用**不是**把手机直接变成系统级蓝牙键盘，而是把手机当输入设备，通过 BLE 把按键报文透传给一只 **BLE 透传 USB HID dongle（接收器）**，由接收器以标准 USB HID 键盘/鼠标的身份把输入交给电脑。
+BLE 链路下，本应用**不是**把手机直接变成系统级蓝牙键盘，而是把手机当输入设备，通过 BLE 把按键报文透传给一只 **BLE 透传 USB HID dongle（接收器）**，由接收器以标准 USB HID 键盘/鼠标的身份把输入交给电脑。
 
 ```
 手机 App ──BLE(GATT 透传，服务 0xFFE0 / 特征 0xFFE1)──► BLE→USB HID 接收器 ──USB HID──► 电脑
@@ -14,34 +24,33 @@ Kotlin Multiplatform 蓝牙低功耗（BLE）键盘项目。
 
 - 接收器需插在目标电脑（或主机）的 USB 口上，电脑侧免驱，按标准 HID 设备识别；
 - App 必须连上接收器才有意义，**没有接收器就无法操作任何电脑**；
-- 接收器广播里带 `0xFFE0` 服务，设备名默认以 `XP_` 开头。BLE 模式下扫描只显示这类设备，避免列表里混入耳机、音箱等无关蓝牙设备；
-- 需要连接电脑、电视等经典蓝牙主设备时，在「设置 → 控制与连接 → 连接方式」切到 **Classic HID**，此时取消 `XP_` 名称过滤；
+- 接收器广播里带 `0xFFE0` 服务，设备名默认以 `XP_` 开头。BLE 模式下扫描只显示这类设备（iOS 端直接按 `0xFFE0` 服务过滤），避免列表里混入耳机、音箱等无关蓝牙设备；
 - 支持的输入形态：键盘、触摸板/鼠标、游戏手柄、媒体遥控。
 
-This app is not a system-level Bluetooth keyboard. It streams HID reports over BLE to a dedicated **BLE-to-USB-HID dongle** (bridge service `0xFFE0`, characteristic `0xFFE1`), and the dongle presents itself to the host as a standard USB HID keyboard/mouse. The dongle must be plugged into the target computer; without it the app cannot control anything. In BLE mode the scan list is limited to dongles whose name starts with `XP_`; switch to Classic HID in Settings → Connection to drop that filter.
+## 两种连接方式
 
-## Android 经典蓝牙 HID 模式（无需接收器）
+| | BLE + 接收器 | 经典蓝牙 HID 直连 |
+|---|---|---|
+| 平台 | Android、iOS | 仅 Android |
+| 是否需要接收器 | 需要（插在电脑 USB 口） | 不需要 |
+| 对端设备 | 接收器（名称 `XP_` 开头） | 电脑、电视、车机等 HID Host |
+| 扫描过滤 | 只显示 `XP_` 设备 | 不过滤，显示普通蓝牙设备 |
+| 典型用途 | 电脑上免驱、跨平台、低延迟 | 没有接收器时直连主机 |
+| 切换位置 | 设置 → 控制与连接 → 连接方式 | 同上（两者互斥） |
 
-Android 端还支持另一条链路：把手机直接注册成**经典蓝牙 HID 外设**，与电脑、电视、车机等经典蓝牙主设备配对后直接发送按键，**不需要 USB 接收器**。这条链路只存在于 Android。
+### Android 经典蓝牙 HID 模式（无需接收器）
 
-```
-Android 手机（HID Device）──经典蓝牙 BR/EDR (BluetoothHidDevice)──► 电脑 / 电视 / 车机（HID Host）
-```
+Android 端把手机直接注册成**经典蓝牙 HID 外设**（`BluetoothHidDevice`，键盘 + 鼠标 + 游戏手柄 + 媒体键复合描述符），与主设备配对后直接发送按键。要点：
 
-实现要点：
-
-- 通过系统 `BluetoothHidDevice` profile 注册一个复合 HID 描述符（键盘 + 鼠标 + 游戏手柄 + 媒体键），手机侧是 HID Device，对端是 HID Host；
-- 打开方式：在「设置 → 控制与连接 → 连接方式」切到 **Classic HID**，此时扫描不再过滤 `XP_` 前缀，能看到电脑、电视等普通蓝牙设备；
-- 配对/连接流程：先与目标设备在系统层面配对，再在 App 列表里点“连接”，成功后按键直接以系统 HID 报文发出，电脑侧免驱；
-- Report ID 由系统蓝牙栈在 `sendReport` 时按报文长度挑选，App 只负责组包，与 BLE 链路的编码逻辑共用 `HidWireEncoder`；
-- 与 BLE 模式互斥：同一时间只用一种连接方式，切回 BLE 模式后恢复只扫描 `XP_` 接收器；
-- **iOS 不支持这条链路**：iOS 没有对外提供经典蓝牙 HID Device profile，App Store 分发的 iOS 端只能用 BLE + 接收器的方式工作。
-
-Android additionally supports a second link that needs **no dongle**: the phone registers itself as a **classic Bluetooth HID device** (`BluetoothHidDevice`, keyboard + mouse + gamepad + media descriptor) and connects straight to a PC, TV or car head unit acting as HID host. Enable it via Settings → Connection → **Classic HID**; the `XP_` name filter is then dropped so ordinary Bluetooth hosts show up. Pair the target first, then connect from the app. This path is Android-only — iOS exposes no classic HID device profile, so the iOS build still requires the BLE dongle.
+- 先与目标设备在系统层面配对，再在 App 列表里点“连接”，成功后电脑侧免驱；
+- Report ID 由系统蓝牙栈在 `sendReport` 时按报文长度挑选，App 只负责组包，与 BLE 链路共用 `HidWireEncoder`；
+- 与 BLE 模式互斥：同一时间只用一种连接方式，切回 BLE 后恢复只扫描 `XP_` 接收器；
+- 需要 Android 9（API 28）及以上；
+- **iOS 不支持这条链路**：系统未对外提供经典 HID Device profile，iOS 端只能用 BLE + 接收器。
 
 ## 界面
 
-键盘主界面（Android 实机，已连接接收器 `XP_E2285B`）：顶部为连接状态、修饰键状态、键盘布局与音效，下方整屏为键位区。
+键盘主界面（Android 实机，已连接接收器 `XP_E2285B`）：顶部为连接状态、修饰键状态、键盘布局与音效入口，下方整屏为键位区。
 
 ![键盘主界面](docs/images/keyboard-android.png)
 
@@ -52,22 +61,58 @@ Android additionally supports a second link that needs **no dongle**: the phone 
 | **ML** | Mouse Left，鼠标左键（单击 / 按住拖选） |
 | **MR** | Mouse Right，鼠标右键（单击唤出上下文菜单） |
 
-配合顶部的触摸板/鼠标模式使用，可以在不碰电脑的情况下完成点击与右键菜单操作。
+配合顶部的触控板/鼠标模式，可以在不碰电脑的情况下完成点击与右键菜单操作。
 
-The two keys beside the spacebar are mouse buttons: **ML** = Mouse Left (left click / click-and-drag), **MR** = Mouse Right (right click / context menu).
+## 快速开始
+
+环境要求：
+
+| 项 | 版本 |
+|---|---|
+| JDK | 21（Gradle toolchain） |
+| Android | compileSdk / targetSdk 36，minSdk 24（经典 HID 需 API 28+） |
+| iOS | Xcode 16+，部署目标 iOS 18.2 |
+| 构建工具 | Gradle 9.1、AGP 9.0.1、Kotlin 2.4.0、Compose Multiplatform 1.11.1 |
+
+```bash
+# Android：编译 Debug 包
+./gradlew :androidApp:assembleDebug
+# 产物：androidApp/build/outputs/apk/debug/androidApp-debug.apk
+adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
+
+# iOS：用 Xcode 打开 iosApp/iosApp.xcodeproj，选真机后 Run
+# （构建时会自动编译 SharedLogic / SharedUI 的 Kotlin framework）
+```
+
+首次启动是一页蓝牙授权页（Android 12 及以下还需位置权限用于 BLE 扫描），授权后直接进入键盘主界面。
+
+## 目录结构
+
+| 路径 | 内容 |
+|---|---|
+| `sharedLogic/` | 共享业务逻辑：BLE 仓库与控制器、HID 状态机与报文编码、键盘布局、偏好存储 |
+| `sharedUI/` | Compose Multiplatform 双端共用 UI：主界面、四种输入模式、设置页、主题与音效 |
+| `androidApp/` | Android 壳：`MainActivity`、蓝牙权限声明、图标与主题资源 |
+| `iosApp/` | iOS 壳：SwiftUI 宿主 + `AppDelegate`，绑定共享状态 |
+| `docs/` | 上架文案（`STORE-LISTING.md`）、截图资源 |
+| `NOTICE` / `LICENSE` | 上游来源说明与 AGPL-3.0 全文 |
+| `PRIVACY.md` | 隐私政策（不收集、不上传、无第三方 SDK） |
 
 ## 架构
 
 ```
-sharedLogic/                  # 共享业务逻辑
-  commonMain/ble/             # BleRepository、BleDeviceSelectionController、模型
-  commonMain/hid/             # HidInputController、HidWireEncoder、KeyboardLayout
-  androidMain/ble/            # Android BLE 扫描 + GATT
-  iosMain/ble/                # IosBleRepository + IosBleSession + IosBleNativeHandler
-  iosMain/                    # Swift CoreBluetooth 实现 IosBleNativeHandler
+sharedLogic/
+  commonMain/ble/     # 仓库接口、BleDeviceSelectionController、设备与扫描模型
+  commonMain/hid/     # HidInputController、HidWireEncoder、KeyboardLayout、Report ID
+  androidMain/ble/    # AndroidBleScanner（LE + 经典发现）、AndroidBleGattClient、AndroidClassicHidClient
+  iosMain/ble/        # IosBleRepository + CoreBleNativeHandler（纯 Kotlin/Native 的 CoreBluetooth）
 
-androidApp/                   # Compose UI → BleDeviceSelectionController
-iosApp/iosApp/Ble/            # SwiftUI + BleManager(CoreBluetooth) → IosBleSession
+sharedUI/
+  commonMain/         # 全部界面与交互（HomeScreen、四种输入模式、设置、主题、音效）
+  androidMain/iosMain # 平台薄封装（系统栏、方向锁定、URL 打开、权限）
+
+androidApp/           # MainActivity + Compose 入口
+iosApp/               # SwiftUI 容器 + AppDelegate
 ```
 
 ### 平台分工
@@ -75,34 +120,67 @@ iosApp/iosApp/Ble/            # SwiftUI + BleManager(CoreBluetooth) → IosBleSe
 | 能力 | Android | iOS |
 |------|---------|-----|
 | BLE 状态/模型 | Kotlin `AndroidBleRepository` | Kotlin `IosBleRepository` |
-| BLE 底层操作 | Kotlin GATT | Swift `BleManager`（桥接 `IosBleNativeHandler`） |
-| 设备选择控制器 | `BleDeviceSelectionController` | **同上（共享）** |
-| HID 状态机 | `HidInputController` | **同上（共享）** |
-| 报文编码 | `HidWireEncoder` | **同上（共享）** |
-| 键盘布局 | `KeyboardLayout` | **同上（共享）** |
-| UI | Compose | SwiftUI（独立，只绑定共享状态） |
+| BLE 底层操作 | Kotlin GATT（`BluetoothGatt`） | Kotlin/Native CoreBluetooth（`CoreBleNativeHandler`） |
+| 经典蓝牙 HID | `BluetoothHidDevice` | 不支持 |
+| 设备选择控制器 | `BleDeviceSelectionController` | 同上（共享） |
+| HID 状态机 / 报文编码 | `HidInputController` / `HidWireEncoder` | 同上（共享） |
+| 键盘布局 | `KeyboardLayout` | 同上（共享） |
+| UI | Compose Multiplatform | Compose Multiplatform |
 
-### iOS 数据流
+### 数据流（BLE）
 
 ```
-SwiftUI
-  → BleDeviceSelectionController（Kotlin）
-    → IosBleRepository（Kotlin 状态流）
-      ↔ BleManager（Swift CoreBluetooth）
+UI（Compose）
+  → BleDeviceSelectionController（共享）
+    → BleRepository（平台实现）
+      ↔ GATT / CoreBluetooth
+        → 接收器 → USB HID → 电脑
 ```
 
-## 运行
+## 设置项速查
 
-```bash
-./gradlew :androidApp:assembleDebug   # Android
-# iOS：Xcode 打开 iosApp（自动编译 SharedLogic.framework）
-```
+| 分组 | 主要选项 |
+|---|---|
+| 界面语言 | 中文 / English |
+| 外观与手感 | 动态取色、调色板样式、深色主题、高对比、触感反馈、按键音 |
+| 键盘 | 输入行为、键盘布局、键盘主题、按键音与灵敏度 |
+| 手柄 | 手柄兼容模式（原生 / 安卓 / 网页） |
+| 行为 | 启动时重连、自动扫描、隐藏无名设备、隐藏不太可能的主机、显示 MAC 地址、音频保留在本机 |
+| 控制与连接 | 连接方式（BLE / Classic HID）、BLE 压力测试、配对修复 |
+| 帮助与排障 | 配对修复、手柄设置、浏览器游戏、已知限制 |
+| 关于 | 版本、GitHub、问题反馈、更新日志、开源许可、引用项目 |
+
+## 常见问题
+
+**扫描不到接收器？**
+确认接收器已插好并通电；接收器同一时间只服务一台主机，先用另一台手机/平板「断开」；iOS 端请确认蓝牙权限为「允许」。
+
+**连上了但电脑没反应？**
+接收器要在目标电脑上被识别为 HID 键盘（可在系统设备列表确认）；部分主机需要先唤醒或用后置 USB 口。
+
+**iOS 能用经典蓝牙直连电脑吗？**
+不能，iOS 没有经典 HID Device profile，只能走 BLE + 接收器。
+
+**换了新手机需要重新配对吗？**
+BLE 链路无需系统配对，连上接收器即可；经典 HID 链路需要在系统设置里先配对一次。
+
+## 已知限制
+
+- BLE 链路完全依赖接收器，没有接收器时 App 无法操作任何主机；
+- 经典 HID 链路仅 Android 9+，且不同主机的 HID 描述符兼容性存在差异（手柄部分建议按主机切换兼容模式）；
+- iOS 后台行为受系统限制，长时间后台后可能需要重新扫描；
+- 代码未经人工逐行审阅，见下节「开发方式」。
 
 ## 开发方式 / How it was built
 
 本项目的代码主要由 AI 编程助手（大语言模型代码生成）完成。代码未经人工逐行审阅，仅在 Android 与 iOS 真机上做过实际使用层面的功能验证。使用前请自行评估风险，不建议用于对可靠性、安全性有严格要求的场景。
 
 Most of the code in this project was written with an AI coding assistant. It has not been reviewed line by line by a human; it has only been validated functionally through real use on Android and iOS devices. Assess the risks yourself before using it, and avoid it for anything with strict reliability or security requirements.
+
+## 反馈与贡献
+
+- 问题反馈、功能建议：<https://github.com/btwang/keyboard/issues>
+- 提交前请确保 `./gradlew :androidApp:assembleDebug` 能通过，并说明测试的机型与系统版本。
 
 ## 许可 / License
 
