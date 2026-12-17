@@ -45,6 +45,17 @@ Android additionally supports a second link that needs **no dongle**: the phone 
 
 ![键盘主界面](docs/images/keyboard-android.png)
 
+空格键两侧的两颗键是鼠标按键：
+
+| 键位 | 含义 |
+|------|------|
+| **ML** | Mouse Left，鼠标左键（单击 / 按住拖选） |
+| **MR** | Mouse Right，鼠标右键（单击唤出上下文菜单） |
+
+配合顶部的触摸板/鼠标模式使用，可以在不碰电脑的情况下完成点击与右键菜单操作。
+
+The two keys beside the spacebar are mouse buttons: **ML** = Mouse Left (left click / click-and-drag), **MR** = Mouse Right (right click / context menu).
+
 ## 架构
 
 ```
