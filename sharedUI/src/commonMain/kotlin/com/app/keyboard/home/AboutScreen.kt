@@ -159,30 +159,19 @@ fun AboutScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = t("引用项目", "Based on")) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { openUrl(UPSTREAM_URL) }
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Bluke",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = LocalHomeColors.current.onSurface,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            t("作者 Arnav Kumar（@arnav-kr）· AGPL-3.0", "by Arnav Kumar (@arnav-kr) · AGPL-3.0"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = LocalHomeColors.current.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
+        SettingsCardGroup(
+            title = t("引用项目", "Based on"),
+            items = listOf(
+                SettingsItemData(
+                    title = "Bluke",
+                    subtitle = t(
+                        "作者 Arnav Kumar（@arnav-kr）· AGPL-3.0",
+                        "by Arnav Kumar (@arnav-kr) · AGPL-3.0",
+                    ),
+                    onClick = { openUrl(UPSTREAM_URL) },
+                ),
+            ),
+        )
 
         Spacer(Modifier.height(32.dp))
     }
