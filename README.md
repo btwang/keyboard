@@ -2,6 +2,24 @@
 
 Kotlin Multiplatform 蓝牙低功耗（BLE）键盘项目。
 
+## 使用前提：需要配套的 BLE 转 USB HID 接收器
+
+本应用**不是**把手机直接变成系统级蓝牙键盘，而是把手机当输入设备，通过 BLE 把按键报文透传给一只 **BLE 透传 USB HID dongle（接收器）**，由接收器以标准 USB HID 键盘/鼠标的身份把输入交给电脑。
+
+```
+手机 App ──BLE(GATT 透传，服务 0xFFE0 / 特征 0xFFE1)──► BLE→USB HID 接收器 ──USB HID──► 电脑
+```
+
+因此实际使用时：
+
+- 接收器需插在目标电脑（或主机）的 USB 口上，电脑侧免驱，按标准 HID 设备识别；
+- App 必须连上接收器才有意义，**没有接收器就无法操作任何电脑**；
+- 接收器广播里带 `0xFFE0` 服务，设备名默认以 `XP_` 开头。BLE 模式下扫描只显示这类设备，避免列表里混入耳机、音箱等无关蓝牙设备；
+- 需要连接电脑、电视等经典蓝牙主设备时，在「设置 → 控制与连接 → 连接方式」切到 **Classic HID**，此时取消 `XP_` 名称过滤；
+- 支持的输入形态：键盘、触摸板/鼠标、游戏手柄、媒体遥控。
+
+This app is not a system-level Bluetooth keyboard. It streams HID reports over BLE to a dedicated **BLE-to-USB-HID dongle** (bridge service `0xFFE0`, characteristic `0xFFE1`), and the dongle presents itself to the host as a standard USB HID keyboard/mouse. The dongle must be plugged into the target computer; without it the app cannot control anything. In BLE mode the scan list is limited to dongles whose name starts with `XP_`; switch to Classic HID in Settings → Connection to drop that filter.
+
 ## 架构
 
 ```
