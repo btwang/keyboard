@@ -33,10 +33,10 @@ object PrefKeys {
     const val LANGUAGE = "app_language"
 
     /** 连接方式："ble"（默认，只连 XP_ 外设）/ "classic"（经典蓝牙 HID，不过滤名称） */
-    /** 进入设备列表是否自动扫描（默认开启） */
-    const val AUTO_SCAN = "auto_scan"
-
     const val CONNECT_MODE = "connect_mode"
     const val CONNECT_MODE_BLE = "ble"
     const val CONNECT_MODE_CLASSIC = "classic"
+
+    /** 进入设备列表是否自动扫描（默认开启，只扫一轮） */
+    const val AUTO_SCAN = "auto_scan"
 }
