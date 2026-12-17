@@ -6,6 +6,7 @@ package com.app.keyboard.ble
 import com.app.keyboard.ble.model.BleConnectionState
 import com.app.keyboard.ble.model.BleDevice
 import com.app.keyboard.ble.model.BleScanState
+import com.app.keyboard.ble.model.ScanFilter
 import com.app.keyboard.ble.model.isTargetDeviceName
 import com.app.keyboard.ble.model.passesScanFilter
 import com.app.keyboard.ble.model.upsertScan
@@ -32,6 +33,8 @@ import platform.CoreBluetooth.CBService
 import platform.CoreBluetooth.CBCentralManager
 import platform.CoreBluetooth.CBCentralManagerDelegateProtocol
 import platform.CoreBluetooth.CBCentralManagerScanOptionAllowDuplicatesKey
+import platform.CoreBluetooth.CBAdvertisementDataLocalNameKey
+import platform.CoreBluetooth.CBAdvertisementDataServiceUUIDsKey
 import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSLog
@@ -201,8 +204,15 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         val token = scanToken
         // AllowDuplicates=true：与 Android 行为一致，RSSI 才能持续刷新、列表才能按信号重排；
         // 也顺带绕开 CoreBluetooth"同一轮扫描只报一次"导致的设备消失。
+        // BLE 模式只扫接收器提供的桥接服务（0xFFE0）：iOS 侧广播包里往往没有本地名，
+        // 只按名字过滤会把设备整条丢掉；按服务过滤既能拿到设备又不混入耳机、鼠标。
+        val serviceFilter = if (ScanFilter.restrictToTargetPrefix.value) {
+            listOf(CBUUID.UUIDWithString(BRIDGE_SERVICE_UUID_SHORT))
+        } else {
+            null
+        }
         cm.scanForPeripheralsWithServices(
-            serviceUUIDs = null,
+            serviceUUIDs = serviceFilter,
             options = mapOf(CBCentralManagerScanOptionAllowDuplicatesKey to true),
         )
         NSLog("BLEDBG scanForPeripherals issued, isScanning=${cm.isScanning()}")
@@ -393,14 +403,21 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         rssi: NSNumber,
     ) {
         val id = peripheral.identifier.UUIDString
-        NSLog("BLEDBG onDiscovered id=$id name=${peripheral.name} rssi=${rssi.intValue}")
+        val advLocalName = advertisementData[CBAdvertisementDataLocalNameKey] as? String
+        NSLog("BLEDBG onDiscovered id=$id advName=$advLocalName name=${peripheral.name} rssi=${rssi.intValue}")
         peripheralMap[id] = peripheral
         val advName = advertisementData[CBAdvertisementDataLocalNameKey] as? String
-        val name = advName?.takeIf { it.isNotBlank() }
-            ?: peripheral.name
-            ?: "Unknown Device"
+        val advertisedUuids = (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? List<*>)
+            ?.mapNotNull { it as? CBUUID }
+            .orEmpty()
+        val hasBridgeService = advertisedUuids.any { isUuid(it, BRIDGE_SERVICE_UUID_SHORT) }
+        val resolvedName = advName?.takeIf { it.isNotBlank() }
+            ?: peripheral.name?.takeIf { it.isNotBlank() }
+        // iOS 的广播包通常不带本地名：名字未知但广播里带 0xFFE0 的，就是本项目的接收器。
+        val name = resolvedName
+            ?: if (hasBridgeService) "XP_" + id.filter { it.isLetterOrDigit() }.take(6) else "Unknown Device"
         // BLE 模式只放行 XP_ 外设；经典蓝牙模式不过滤
-        if (!name.passesScanFilter()) return
+        if (!hasBridgeService && !name.passesScanFilter()) return
 
         val device = BleDevice(
             id = id,
@@ -637,7 +654,7 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
         }
     }
 
-    private fun isBridgeService(service: CBService): Boolean = isUuid(service.UUID, "ffe0")
+    private fun isBridgeService(service: CBService): Boolean = isUuid(service.UUID, BRIDGE_SERVICE_UUID_SHORT)
 
     private fun isBridgeChar(characteristic: CBCharacteristic): Boolean =
         isUuid(characteristic.UUID, "ffe1")
@@ -802,6 +819,8 @@ internal class CoreBleNativeHandler : IosBleNativeHandler {
     }
 
     private companion object {
+        /** 接收器桥接服务（0xFFE0）短 UUID */
+        private const val BRIDGE_SERVICE_UUID_SHORT = "ffe0"
         private const val MOUSE_RETRY_MS = 4L
         private const val MOUSE_PACE_MS = 15L
         private const val SETTLE_MS = 24L
