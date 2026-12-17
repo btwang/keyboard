@@ -160,7 +160,12 @@ fun AboutScreen(
         Spacer(Modifier.height(16.dp))
 
         SettingsGroup(title = t("引用项目", "Based on")) {
-            Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { openUrl(UPSTREAM_URL) }
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -190,25 +195,11 @@ fun AboutScreen(
                             color = LocalHomeColors.current.onSurfaceVariant,
                         )
                     }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                androidx.compose.material3.HorizontalDivider(
-                    color = LocalHomeColors.current.onSurfaceVariant.copy(alpha = 0.12f),
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SocialChip(
-                        icon = HomeIcons.Code,
-                        label = t("原项目", "Upstream"),
-                        containerColor = LocalHomeColors.current.secondaryContainer,
-                        contentColor = LocalHomeColors.current.onSecondaryContainer,
-                        onClick = { openUrl(UPSTREAM_URL) },
+                    Icon(
+                        HomeIcons.ChevronRight,
+                        null,
+                        tint = LocalHomeColors.current.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
