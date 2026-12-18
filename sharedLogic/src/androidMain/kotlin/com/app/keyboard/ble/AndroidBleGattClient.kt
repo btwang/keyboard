@@ -69,6 +69,9 @@ public class AndroidBleGattClient(
     private var writeCount = 0
     private var lastBoostTime = 0L
     private var lastWriteTime = 0L
+    // 写入启动失败（控制器还占着上一个 write）时的自适应间隔，成功一段时间后自动收回
+    private var activePaceMs = PACE_MS
+    private var startSuccessStreak = 0
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -348,16 +351,27 @@ public class AndroidBleGattClient(
         lastWriteTime = now
         writeStartTime = System.nanoTime()
         writeCount++
-        val paceMs = if (noResponseWrite) PACE_MS else WRITE_TIMEOUT_MS
+        val paceMs = if (noResponseWrite) activePaceMs else WRITE_TIMEOUT_MS
         mainHandler.removeCallbacks(paceRunnable)
         mainHandler.postDelayed(paceRunnable, paceMs)
         val writeStarted = writeCharacteristic(gatt, characteristic, data, writeType)
         if (!writeStarted) {
             inflightFrame = null
             outbound.offerFront(data)
+            // 控制器还没放掉上一帧：退避 4ms 再试，别每 8ms 撞一次空回。
+            startSuccessStreak = 0
+            activePaceMs = (activePaceMs + 4L).coerceAtMost(MAX_PACE_MS)
+            Diag.count("gatt.writeBusy")
+            Diag.gauge("gatt.paceMs", activePaceMs)
             publishTransportError("GATT 写入启动失败")
             mainHandler.removeCallbacks(paceRunnable)
-            mainHandler.postDelayed(paceRunnable, PACE_MS)
+            mainHandler.postDelayed(paceRunnable, activePaceMs)
+        } else {
+            startSuccessStreak++
+            if (startSuccessStreak >= 10 && activePaceMs > PACE_MS) {
+                activePaceMs -= 1L
+                Diag.gauge("gatt.paceMs", activePaceMs)
+            }
         }
     }
 
@@ -530,7 +544,7 @@ public class AndroidBleGattClient(
     }
 
     private fun publishTransportError(message: String) {
-        Diag.event("传输", message)
+        Diag.eventThrottled("传输", message)
         Diag.count("gatt.errors")
         _transportMessage.value = message
     }
@@ -643,8 +657,16 @@ public class AndroidBleGattClient(
             characteristic: BluetoothGattCharacteristic,
             status: Int,
         ) {
-            // 无应答写由 paceRunnable 推进，这里如果也推进会把同一段位移发两次。
-            if (noResponseWrite) return
+            // 无应答写仍由 paceRunnable 推进（有些机型不回调），
+            // 但回调说明控制器已经放掉这一帧，可以把 8ms 等待提前到 4ms。
+            if (noResponseWrite) {
+                Diag.count("gatt.noResponseAcks")
+                if (isWriting.get()) {
+                    mainHandler.removeCallbacks(paceRunnable)
+                    mainHandler.postDelayed(paceRunnable, MIN_PACE_MS)
+                }
+                return
+            }
             mainHandler.removeCallbacks(paceRunnable)
             if (!isWriting.compareAndSet(true, false)) return
             if (status == BluetoothGatt.GATT_SUCCESS) {
@@ -888,6 +910,8 @@ public class AndroidBleGattClient(
         private const val REPRIORITIZE_MS = 20_000L
         private const val WRITE_TIMEOUT_MS = 200L
         private const val PACE_MS = 8L
+        private const val MIN_PACE_MS = 4L
+        private const val MAX_PACE_MS = 24L
         private const val MAX_SEND_RETRIES = 8
         private const val CONSUMER_SIZE = 2
         private const val GAMEPAD_SIZE = 14

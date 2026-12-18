@@ -81,6 +81,7 @@ object Diag {
     private val counters = LinkedHashMap<String, Long>()
     private val notes = LinkedHashMap<String, String>()
     private val lastIntervals = HashMap<String, Double>()
+    private val lastEventAt = HashMap<String, Double>()
 
     fun elapsedMs(): Double = start.elapsedNow().inWholeMicroseconds / 1000.0
 
@@ -92,6 +93,19 @@ object Diag {
             if (events.size >= MAX_EVENTS) events.removeFirst()
             events.addLast(line)
         }
+    }
+
+    /** 同一 tag 的事件按最小间隔丢弃，避免每帧错误把缓冲刷满、还拖慢主线程。 */
+    fun eventThrottled(tag: String, message: String, minIntervalMs: Double = 500.0) {
+        if (!enabled) return
+        val now = elapsedMs()
+        val last = DiagLock.run { lastEventAt[tag] }
+        if (last != null && now - last < minIntervalMs) {
+            count("event.suppressed")
+            return
+        }
+        DiagLock.run { lastEventAt[tag] = now }
+        event(tag, message)
     }
 
     /** 计数：丢帧、重连次数、clamp 次数等。 */
@@ -148,6 +162,7 @@ object Diag {
             counters.clear()
             notes.clear()
             lastIntervals.clear()
+            lastEventAt.clear()
         }
     }
 
