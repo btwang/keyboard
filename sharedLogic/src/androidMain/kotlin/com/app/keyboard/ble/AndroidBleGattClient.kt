@@ -72,6 +72,7 @@ public class AndroidBleGattClient(
     // 写入启动失败（控制器还占着上一个 write）时的自适应间隔，成功一段时间后自动收回
     private var activePaceMs = PACE_MS
     private var startSuccessStreak = 0
+    private var busyStreak = 0
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -360,13 +361,22 @@ public class AndroidBleGattClient(
             outbound.offerFront(data)
             // 控制器还没放掉上一帧：退避 4ms 再试，别每 8ms 撞一次空回。
             startSuccessStreak = 0
-            activePaceMs = (activePaceMs + 4L).coerceAtMost(MAX_PACE_MS)
+            busyStreak++
+            activePaceMs = (activePaceMs + 2L).coerceAtMost(MAX_PACE_MS)
             Diag.count("gatt.writeBusy")
             Diag.gauge("gatt.paceMs", activePaceMs)
             publishTransportError("GATT 写入启动失败")
             mainHandler.removeCallbacks(paceRunnable)
-            mainHandler.postDelayed(paceRunnable, activePaceMs)
+            // 连着撞满 20 次说明控制器彻底不收，先停 120ms 让它清空队列。
+            val delay = if (busyStreak >= 20) {
+                busyStreak = 0
+                BUSY_COOLDOWN_MS
+            } else {
+                activePaceMs
+            }
+            mainHandler.postDelayed(paceRunnable, delay)
         } else {
+            busyStreak = 0
             startSuccessStreak++
             if (startSuccessStreak >= 10 && activePaceMs > PACE_MS) {
                 activePaceMs -= 1L
@@ -657,14 +667,10 @@ public class AndroidBleGattClient(
             characteristic: BluetoothGattCharacteristic,
             status: Int,
         ) {
-            // 无应答写仍由 paceRunnable 推进（有些机型不回调），
-            // 但回调说明控制器已经放掉这一帧，可以把 8ms 等待提前到 4ms。
+            // 无应答写只由 paceRunnable 推进。回调只做统计，绝不提前发下一帧：
+            // 提前会把写速推到 200+/s，控制器排队溢出会把整条链路压死。
             if (noResponseWrite) {
                 Diag.count("gatt.noResponseAcks")
-                if (isWriting.get()) {
-                    mainHandler.removeCallbacks(paceRunnable)
-                    mainHandler.postDelayed(paceRunnable, MIN_PACE_MS)
-                }
                 return
             }
             mainHandler.removeCallbacks(paceRunnable)
@@ -910,8 +916,8 @@ public class AndroidBleGattClient(
         private const val REPRIORITIZE_MS = 20_000L
         private const val WRITE_TIMEOUT_MS = 200L
         private const val PACE_MS = 8L
-        private const val MIN_PACE_MS = 4L
         private const val MAX_PACE_MS = 24L
+        private const val BUSY_COOLDOWN_MS = 120L
         private const val MAX_SEND_RETRIES = 8
         private const val CONSUMER_SIZE = 2
         private const val GAMEPAD_SIZE = 14
