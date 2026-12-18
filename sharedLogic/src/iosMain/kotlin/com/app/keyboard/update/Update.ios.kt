@@ -18,4 +18,10 @@ actual object UpdatePlatform {
         throw UnsupportedOperationException("iOS 不支持应用内升级")
 
     actual fun install(localPath: String): Boolean = false
+
+    actual suspend fun fetchHistory(): List<RemoteVersion> = emptyList()
+
+    actual suspend fun saveToDownloads(version: RemoteVersion, onProgress: (Int) -> Unit): String? = null
+
+    actual fun requestUninstall(): Boolean = false
 }

@@ -22,6 +22,14 @@ data class UpdateInfo(
     val pageUrl: String,
 )
 
+/** 服务端上可安装的一份历史包（用于手动回退）。 */
+data class RemoteVersion(
+    val versionName: String,
+    val sizeBytes: Long,
+    val url: String,
+    val notes: String = "",
+)
+
 sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
@@ -44,6 +52,14 @@ expect object UpdatePlatform {
     /** 返回已下载的本地路径。 */
     suspend fun download(info: UpdateInfo, onProgress: (Int) -> Unit): String
     fun install(localPath: String): Boolean
+    /** 服务端历史版本列表（新的在前）；不支持时返回空表。 */
+    suspend fun fetchHistory(): List<RemoteVersion>
+
+    /** 把某个版本存到公共「下载」目录，返回可读路径；用于卸载后手动安装。 */
+    suspend fun saveToDownloads(version: RemoteVersion, onProgress: (Int) -> Unit): String?
+
+    /** 拉起系统卸载界面（降级安装前必须先卸载）。 */
+    fun requestUninstall(): Boolean
 }
 
 /** 版本号比较：`v1.10.2` 逐段按数字比，缺位补 0。返回 >0 表示 remote 更新。 */
@@ -94,10 +110,27 @@ object UpdateManager {
         val info = when (val s = _state.value) {
             is UpdateState.Available -> s.info
             is UpdateState.Ready -> s.info
-            is UpdateState.Failed -> return
             else -> return
         }
-        if (_state.value is UpdateState.Downloading) return
+        downloadAndInstall(info)
+    }
+
+    /** 下载并安装指定版本，不比较高下（允许回退到历史版本）。 */
+    fun installVersion(version: RemoteVersion) {
+        downloadAndInstall(
+            UpdateInfo(
+                versionName = version.versionName,
+                tagName = "v${version.versionName}",
+                notes = version.notes,
+                urls = listOf(version.url),
+                sizeBytes = version.sizeBytes,
+                pageUrl = "https://github.com/btwang/keyboard/releases",
+            ),
+        )
+    }
+
+    private fun downloadAndInstall(info: UpdateInfo) {
+        if (_state.value is UpdateState.Downloading || _state.value is UpdateState.Checking) return
         scope.launch {
             _state.value = UpdateState.Downloading(0)
             try {

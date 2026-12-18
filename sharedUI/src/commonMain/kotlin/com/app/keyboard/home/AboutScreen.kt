@@ -24,7 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -52,8 +55,15 @@ fun AboutScreen(
 ) {
     val openUrl = rememberOpenUrl()
     var tapCount by remember { mutableIntStateOf(0) }
+    var showHistory by remember { mutableStateOf(false) }
+
     val version = appVersionName()
     val updateState by UpdateManager.state.collectAsState()
+
+    // 已是最新时，直接给出历史版本列表，方便挑一版装
+    LaunchedEffect(updateState) {
+        if (updateState is UpdateState.UpToDate) showHistory = true
+    }
 
     Column(
         modifier = Modifier
@@ -149,6 +159,14 @@ fun AboutScreen(
                     },
                 ),
                 SettingsItemData(
+                    title = t("历史版本", "Version history"),
+                    subtitle = t("选择任意历史版本下载安装（支持回退）", "Install any previous build (rollback supported)"),
+                    icon = {
+                        Icon(HomeIcons.History, null, tint = LocalHomeColors.current.primary)
+                    },
+                    onClick = { showHistory = true },
+                ),
+                SettingsItemData(
                     title = t("更新日志", "Changelogs"),
                     subtitle = t("应用的全部更新记录", "History of all the changes made to the app"),
                     icon = {
@@ -207,6 +225,13 @@ fun AboutScreen(
         )
 
         Spacer(Modifier.height(32.dp))
+    }
+
+    if (showHistory) {
+        VersionHistoryDialog(onDismiss = {
+            showHistory = false
+            UpdateManager.reset()
+        })
     }
 
 }

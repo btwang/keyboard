@@ -6,7 +6,9 @@ package com.app.keyboard.update
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.ContentValues
 import android.content.pm.PackageInstaller
+import android.provider.MediaStore
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -19,6 +21,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val TAG = "Update"
+
+/** 系统限制导致安装被拒（例如降级），需要把原因原样冒泡到 UI，不能走兜底。 */
+private class InstallBlockedException(message: String) : Exception(message)
 
 /** 自建静态源：apk 直接丢进 /fb/files/update 就能被目录清单发现，无需改任何配置。 */
 private const val SURFACE_BASE = "https://whyxp.xyz:8000/dl/"
@@ -72,12 +77,15 @@ actual object UpdatePlatform {
     actual suspend fun fetchLatest(): UpdateInfo? = withContext(Dispatchers.IO) {
         val local = currentVersionName()
 
-        // 1) 自建静态源：目录里最新的 apk 就是最新版本，apk 丢进去即生效
-        val listing = runCatching { parseListing(httpGetString(SURFACE_BASE + "?format=json"), SURFACE_BASE, local) }
+        // 1) 自建静态源是权威源：只要目录能读到，就以它为准，不再看任何镜像（避免 jsDelivr 等缓存旧版本）
+        val listingRaw = runCatching { httpGetString(SURFACE_BASE + "?format=json") }
             .onSuccess { Diag.count("update.src.listing") }
             .onFailure { Diag.count("update.src.failed") }
             .getOrNull()
-        if (listing != null) {
+        if (listingRaw != null) {
+            val listing = runCatching { parseListing(listingRaw, SURFACE_BASE, local) }.getOrNull()
+                ?: return@withContext null
+
             // 同版本若有 latest.json，用它的更新说明
             val notes = runCatching {
                 val json = httpGetString(SURFACE_BASE + "latest.json")
@@ -144,6 +152,70 @@ actual object UpdatePlatform {
         throw lastError ?: IllegalStateException("下载失败：所有源都不可用")
     }
 
+    actual suspend fun fetchHistory(): List<RemoteVersion> = withContext(Dispatchers.IO) {
+        val base = SURFACE_BASE + "history/"
+        val local = runCatching {
+            parseHistoryListing(httpGetString(base + "?format=json"), base)
+        }.getOrElse { emptyList() }
+        if (local.isNotEmpty()) return@withContext local
+
+        runCatching {
+            parseGithubReleases(httpGetString("https://api.github.com/repos/btwang/keyboard/releases?per_page=30"))
+        }.getOrElse { emptyList() }
+    }
+
+    /** 把历史版本存到公共下载目录，卸载后仍可手动安装。 */
+    actual suspend fun saveToDownloads(version: RemoteVersion, onProgress: (Int) -> Unit): String? =
+        withContext(Dispatchers.IO) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext null
+            val context = UpdateAndroid.requireContext()
+            val name = "keyboard-android-${version.versionName}.apk"
+            val cacheFile = File(UpdateAndroid.apkDir(context), "export-$name")
+            var lastError: Exception? = null
+            for ((source, mirror) in listOf(version.url to "")) {
+                try {
+                    downloadTo(cacheFile, mirror + source, version.sizeBytes, onProgress)
+                    finishVerified(context, cacheFile)
+                    lastError = null
+                    break
+                } catch (e: Exception) {
+                    lastError = e
+                }
+            }
+            if (lastError != null) throw lastError!!
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("无法写入下载目录")
+            resolver.openOutputStream(uri)?.use { out ->
+                cacheFile.inputStream().use { it.copyTo(out) }
+            } ?: throw IllegalStateException("无法写入下载目录")
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            cacheFile.delete()
+            Diag.count("update.exported")
+            "下载/$name"
+        }
+
+    actual fun requestUninstall(): Boolean {
+        val context = UpdateAndroid.requireContext()
+        return try {
+            context.startActivity(
+                Intent(Intent.ACTION_DELETE, Uri.parse("package:" + context.packageName))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "request uninstall failed", e)
+            false
+        }
+    }
+
     actual fun install(localPath: String): Boolean {
         val context = try {
             UpdateAndroid.requireContext()
@@ -172,6 +244,8 @@ actual object UpdatePlatform {
         // 优先走 PackageInstaller 会话：直接进系统安装确认页，不会弹「打开方式」选择器
         return try {
             installSession(context, file)
+        } catch (e: InstallBlockedException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "session install failed, fallback to intent", e)
             installIntent(context, file)
@@ -182,6 +256,17 @@ actual object UpdatePlatform {
     private fun installSession(context: Context, file: File): Boolean {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        // Android 不允许 versionCode 降级安装（公开 API 无 setRequestDowngrade），提前拦下给出可读原因
+        val target = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+        val installed = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+        }.getOrDefault(0L)
+        if (target != null && target.longVersionCode < installed) {
+            Log.i(TAG, "blocked downgrade: " + target.longVersionCode + " < " + installed)
+            throw InstallBlockedException(
+                "该版本低于当前安装版本，Android 不允许直接降级安装。请先卸载本应用，再用浏览器打开该版本链接安装。",
+            )
+        }
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
             file.inputStream().use { input ->
@@ -278,9 +363,8 @@ private fun downloadTo(target: File, url: String, expectedSize: Long, onProgress
 /** 包名/版本校验，防止把错的包推给安装器。 */
 private fun finishVerified(context: Context, file: File): String {
     val archive = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
-    val ok = archive != null &&
-        archive.packageName == context.packageName &&
-        compareVersions(archive.versionName ?: "0", UpdatePlatform.currentVersionName()) > 0
+    // 只校验包名和签名来源；版本高低不限制，允许安装历史版本
+    val ok = archive != null && archive.packageName == context.packageName
     if (!ok) {
         file.delete()
         throw IllegalStateException("安装包校验失败（包名或版本不符）")
@@ -340,6 +424,31 @@ internal fun parseListing(body: String, baseUrl: String, local: String): UpdateI
         sizeBytes = best.second,
         pageUrl = "https://github.com/btwang/keyboard/releases",
     )
+}
+
+/** 解析服务端 history 目录清单：所有 apk 都当成可选版本，新的在前。 */
+internal fun parseHistoryListing(body: String, baseUrl: String): List<RemoteVersion> {
+    val pattern = Regex("\"name\"\\s*:\\s*\"[^\"]*?keyboard-android-([0-9][0-9.]*)\\.apk\"[\\s\\S]{0,200}?\"size\"\\s*:\\s*(\\d+)")
+    return pattern.findAll(body)
+        .map { RemoteVersion(it.groupValues[1], it.groupValues[2].toLongOrNull() ?: 0L, baseUrl + "keyboard-android-${it.groupValues[1]}.apk") }
+        .distinctBy { it.versionName }
+        .sortedWith { a, b -> compareVersions(b.versionName, a.versionName) }
+        .toList()
+}
+
+/** 解析 GitHub releases 列表，取每个 release 的 apk 资产作为可安装版本。 */
+internal fun parseGithubReleases(body: String): List<RemoteVersion> {
+    val pattern = Regex(
+        "\"tag_name\"\\s*:\\s*\"([^\"]+)\"[\\s\\S]{0,4000}?\"name\"\\s*:\\s*\"([^\"]*\\.apk)\"[\\s\\S]{0,400}?\"size\"\\s*:\\s*(\\d+)[\\s\\S]{0,600}?\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"",
+    )
+    return pattern.findAll(body)
+        .map {
+            val tag = it.groupValues[1].removePrefix("v").removePrefix("V")
+            RemoteVersion(tag, it.groupValues[3].toLongOrNull() ?: 0L, it.groupValues[4])
+        }
+        .distinctBy { it.versionName }
+        .sortedWith { a, b -> compareVersions(b.versionName, a.versionName) }
+        .toList()
 }
 
 private fun Long?.orZero(): Long = this ?: 0L
