@@ -3,6 +3,8 @@
 // Modified for this project by xpwang, 2026-12-17.
 package com.app.keyboard.hid
 
+import com.app.keyboard.diagnostics.Diag
+
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -130,6 +132,15 @@ class HidInputController(
     // region 鼠标（4 字节 [Buttons, deltaX, deltaY, Wheel]）
 
     fun sendMouseReport(buttons: Byte, deltaX: Int, deltaY: Int, wheel: Int = 0) {
+        if (Diag.enabled) {
+            Diag.markInterval("input.mouseIntervalMs")
+            when {
+                wheel != 0 -> Diag.count("input.wheelFrames")
+                buttons.toInt() != 0 -> Diag.count("input.buttonFrames")
+                deltaX != 0 || deltaY != 0 -> Diag.count("input.moveFrames")
+                else -> Diag.count("input.idleFrames")
+            }
+        }
         val payload = HidReportBuilder.buildMouseReport(buttons, deltaX, deltaY, wheel)
         sender.sendMouse(payload)
     }

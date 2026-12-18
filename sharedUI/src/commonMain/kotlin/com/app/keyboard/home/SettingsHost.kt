@@ -40,6 +40,7 @@ enum class SettingsDestination(private val zh: String, private val en: String) {
     LICENSES("开源许可", "Licenses"),
     DEVELOPER("开发者选项", "Developer Options"),
     BLE_BENCH("BLE 压力测试", "BLE Stress Test"),
+    DIAGNOSTICS("诊断日志", "Diagnostics"),
     ;
 
     val title: String get() = t(zh, en)
@@ -130,6 +131,7 @@ fun SettingsHost(
                     onExit = { destination = SettingsDestination.ROOT },
                     onOpenBleBench = { destination = SettingsDestination.BLE_BENCH },
                 )
+                SettingsDestination.DIAGNOSTICS -> DiagnosticsScreen(prefs = prefs)
                 SettingsDestination.BLE_BENCH -> BleBenchScreen(
                     controller = controller,
                     onExit = { destination = SettingsDestination.DEVELOPER },

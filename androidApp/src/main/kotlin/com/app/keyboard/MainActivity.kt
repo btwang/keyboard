@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity(), VolumeKeyActivity, BackKeyActivity {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        com.app.keyboard.diagnostics.DiagAndroid.attach(applicationContext)
         onBackPressedDispatcher.addCallback(this, backCallback)
         val controller = com.app.keyboard.ble.createAndroidDeviceSelectionController(applicationContext)
         val prefs = createAppPreferences(applicationContext)

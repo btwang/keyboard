@@ -123,6 +123,17 @@ fun SettingsRootScreen(
             )
             add(
                 SettingsItemData(
+                    title = t("诊断日志", "Diagnostics"),
+                    subtitle = t(
+                        "记录滑动与蓝牙写入时延，导出报告反馈卡顿问题",
+                        "Record scroll and BLE write latency, export a report when input lags",
+                    ),
+                    icon = { Icon(HomeIcons.BugReport, null, tint = primary) },
+                    onClick = { onNavigate(SettingsDestination.DIAGNOSTICS) },
+                ),
+            )
+            add(
+                SettingsItemData(
                     title = t("关于", "About"),
                     subtitle = t("版本、贡献者、许可与支持", "Version, contributors, licenses, and support"),
                     icon = { Icon(HomeIcons.Info, null, tint = primary) },

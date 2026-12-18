@@ -29,6 +29,8 @@ kotlin {
         }
         withHostTest {
             isIncludeAndroidResources = true
+            // Diag 报告会读 Build.* 等静态字段，host 测试里让 Android 桩返回默认值
+            isReturnDefaultValues = true
         }
     }
 

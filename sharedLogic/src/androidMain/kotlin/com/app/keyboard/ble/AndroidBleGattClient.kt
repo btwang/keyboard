@@ -22,6 +22,7 @@ import android.os.Handler
 import android.os.Looper
 import com.app.keyboard.ble.model.BleConnectionState
 import com.app.keyboard.ble.model.BleDevice
+import com.app.keyboard.diagnostics.Diag
 import com.app.keyboard.hid.HidConstants
 import com.app.keyboard.hid.HidGamepadState
 import com.app.keyboard.hid.HidOutboundQueue
@@ -99,6 +100,10 @@ public class AndroidBleGattClient(
      */
     private val paceRunnable = Runnable {
         if (!isWriting.compareAndSet(true, false)) return@Runnable
+        if (noResponseWrite && writeStartTime > 0) {
+            Diag.mark("gatt.blockMs", (System.nanoTime() - writeStartTime) / 1_000_000.0)
+            Diag.count("gatt.noResponseFrames")
+        }
         // 无应答写到点就发下一帧。有应答写到点还没回调，这一帧不能丢。
         if (!noResponseWrite) failInflightWrite()
         processWriteQueue()
@@ -297,6 +302,11 @@ public class AndroidBleGattClient(
             outbound.clear()
             return
         }
+        Diag.gauge("queue.pending", outbound.pendingCount().toLong())
+        Diag.gauge("queue.clampedFrames", outbound.stats.clamps.toLong())
+        Diag.gauge("queue.droppedFrames", outbound.stats.dropped.toLong())
+        Diag.gauge("queue.mouseFrames", outbound.stats.mouseFrames.toLong())
+        Diag.gauge("queue.wheelFrames", outbound.stats.wheelFrames.toLong())
         val data = outbound.poll(includeMouse = true) ?: outbound.pollSettled() ?: return
         val service = gatt.getService(serviceUuid) ?: run {
             outbound.offerFront(data)
@@ -322,8 +332,15 @@ public class AndroidBleGattClient(
         inflightFrame = if (noResponseWrite) null else data
 
         characteristic.writeType = writeType
+        Diag.note(
+            "写入类型",
+            if (writeType == BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) "no-response" else "with-response",
+        )
         isWriting.set(true)
         val now = System.currentTimeMillis()
+        if (lastWriteTime > 0 && now > lastWriteTime) {
+            Diag.mark("gatt.writeGapMs", (now - lastWriteTime).toDouble())
+        }
         if (now - lastWriteTime > IDLE_RESUME_MS && now - lastBoostTime > PRIORITY_THROTTLE_MS) {
             lastBoostTime = now
             try { gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) } catch (_: Exception) {}
@@ -499,6 +516,8 @@ public class AndroidBleGattClient(
         if (_connectionState.value !is BleConnectionState.Connecting) return
         connectRetryCount = 0
         channelReady = true
+        Diag.event("连接", "通道就绪 ${device.name} / ${device.id}")
+        Diag.note("设备", "${device.name} / ${device.id}")
         clearTransportMessage()
         _connectionState.value = BleConnectionState.Connected(device)
         try {
@@ -511,6 +530,8 @@ public class AndroidBleGattClient(
     }
 
     private fun publishTransportError(message: String) {
+        Diag.event("传输", message)
+        Diag.count("gatt.errors")
         _transportMessage.value = message
     }
 
@@ -627,6 +648,10 @@ public class AndroidBleGattClient(
             mainHandler.removeCallbacks(paceRunnable)
             if (!isWriting.compareAndSet(true, false)) return
             if (status == BluetoothGatt.GATT_SUCCESS) {
+                if (writeStartTime > 0) {
+                    Diag.mark("gatt.blockMs", (System.nanoTime() - writeStartTime) / 1_000_000.0)
+                }
+                Diag.count("gatt.ackFrames")
                 inflightFrame = null
                 sendFailures = 0
                 clearTransportMessage()

@@ -24,11 +24,37 @@ class HidOutboundQueue {
     private var mouseDirty = false
     private var needsSettle = false
 
+    /** 诊断统计：只做自增，热路径开销可忽略。 */
+    class Stats {
+        var keyboardFrames: Int = 0
+        var mouseFrames: Int = 0
+        var wheelFrames: Int = 0
+        var gamepadFrames: Int = 0
+        var clamps: Int = 0
+        var dropped: Int = 0
+    }
+
+    val stats = Stats()
+
+    /** 当前积压的帧数（含累加器里的未拆分位移）。 */
+    fun pendingCount(): Int =
+        priority.size + keyboard.size + staged.size + if (mouseDirty) 1 else 0
+
     fun offer(frame: ByteArray) {
         when (frame.size) {
-            HidConstants.MOUSE_REPORT_SIZE -> offerMouse(frame)
-            GAMEPAD_REPORT_SIZE -> offerGamepad(frame)
-            else -> offerKeyboard(frame)
+            HidConstants.MOUSE_REPORT_SIZE -> {
+                stats.mouseFrames++
+                if (frame[3].toInt() != 0) stats.wheelFrames++
+                offerMouse(frame)
+            }
+            GAMEPAD_REPORT_SIZE -> {
+                stats.gamepadFrames++
+                offerGamepad(frame)
+            }
+            else -> {
+                stats.keyboardFrames++
+                offerKeyboard(frame)
+            }
         }
     }
 
@@ -56,6 +82,7 @@ class HidOutboundQueue {
         }
         if (!mouseDirty) return null
         val step = mouseStep.coerceIn(1, 127)
+        if (accDx > step || accDx < -step || accDy > step || accDy < -step) stats.clamps++
         if (accDx != 0 || accDy != 0) {
             val cx = accDx.coerceIn(-step, step)
             val cy = accDy.coerceIn(-step, step)
@@ -177,6 +204,7 @@ class HidOutboundQueue {
             val drop = (0 until keyboard.lastIndex).firstOrNull { !clearsInput(keyboard[it]) }
             if (drop == null) break
             keyboard.removeAt(drop)
+            stats.dropped++
             collapseAdjacentClears()
         }
     }
