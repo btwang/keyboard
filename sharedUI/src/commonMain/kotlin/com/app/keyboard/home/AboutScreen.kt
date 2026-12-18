@@ -143,10 +143,14 @@ fun AboutScreen(
 
         SettingsCardGroup(
             title = t("应用", "App"),
-            items = listOf(
+            items = listOfNotNull(
                 SettingsItemData(
                     title = t("检查更新", "Check for updates"),
-                    subtitle = updateSubtitle,
+                    subtitle = if (UpdatePlatform.supported) {
+                        updateSubtitle
+                    } else {
+                        t("iOS 版本随 App Store 更新，不含历史版本", "iOS versions ship through the App Store")
+                    },
                     icon = {
                         Icon(HomeIcons.Refresh, null, tint = LocalHomeColors.current.primary)
                     },
@@ -158,14 +162,22 @@ fun AboutScreen(
                         }
                     },
                 ),
-                SettingsItemData(
-                    title = t("历史版本", "Version history"),
-                    subtitle = t("选择任意历史版本下载安装（支持回退）", "Install any previous build (rollback supported)"),
-                    icon = {
-                        Icon(HomeIcons.History, null, tint = LocalHomeColors.current.primary)
-                    },
-                    onClick = { showHistory = true },
-                ),
+                // 历史版本/回退只有 Android 支持（iOS 无侧载安装能力，只能走 App Store）
+                if (UpdatePlatform.supported) {
+                    SettingsItemData(
+                        title = t("历史版本", "Version history"),
+                        subtitle = t(
+                            "选择任意历史版本下载安装（支持回退）",
+                            "Install any previous build (rollback supported)"
+                        ),
+                        icon = {
+                            Icon(HomeIcons.History, null, tint = LocalHomeColors.current.primary)
+                        },
+                        onClick = { showHistory = true },
+                    )
+                } else {
+                    null
+                },
                 SettingsItemData(
                     title = t("更新日志", "Changelogs"),
                     subtitle = t("应用的全部更新记录", "History of all the changes made to the app"),
@@ -227,7 +239,7 @@ fun AboutScreen(
         Spacer(Modifier.height(32.dp))
     }
 
-    if (showHistory) {
+    if (showHistory && UpdatePlatform.supported) {
         VersionHistoryDialog(onDismiss = {
             showHistory = false
             UpdateManager.reset()
