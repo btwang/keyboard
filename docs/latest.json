@@ -1,1 +1,1 @@
-{"version":"1.14","size":11045047,"notes":"v1.14 更新内容\n· 全新升级弹窗界面\n· 修复按键重复触发\n· 优化 BLE 写入节奏，减少卡顿\n· 诊断日志新增升级记录","page":"https://github.com/btwang/keyboard/releases","urls":["https://whyxp.xyz:8000/dl/keyboard-android-1.14.apk"]}
+{"version":"1.0","size":11045047,"notes":"v1.0\n· 应用内自动升级\n· 全新升级弹窗","page":"https://github.com/btwang/keyboard/releases","urls":["https://whyxp.xyz:8000/dl/keyboard-android-1.0.apk","https://github.com/btwang/keyboard/releases/download/v1.0/keyboard-android-1.0.apk"]}
