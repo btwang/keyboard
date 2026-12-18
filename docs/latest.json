@@ -1,10 +1,10 @@
 {
-  "version": "1.6",
+  "version": "1.7",
   "size": 11028663,
-  "notes": "1.6：升级源改为自建静态源优先（目录清单自动发现 apk），GitHub 作为备份；下载带镜像与断点续传",
+  "notes": "1.7：自动升级验证版本\n- 升级源改为自建静态源优先\n- GitHub 作为备份源\n- 支持镜像与断点续传",
   "page": "https://github.com/btwang/keyboard/releases",
   "urls": [
-    "https://whyxp.xyz:8000/dl/keyboard-android-1.6.apk",
-    "https://github.com/btwang/keyboard/releases/download/v1.6/keyboard-android-1.6.apk"
+    "https://whyxp.xyz:8000/dl/keyboard-android-1.7.apk",
+    "https://github.com/btwang/keyboard/releases/download/v1.7/keyboard-android-1.7.apk"
   ]
 }
