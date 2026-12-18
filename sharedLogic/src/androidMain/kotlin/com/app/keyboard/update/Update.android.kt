@@ -3,8 +3,10 @@
 // Modified for this project by xpwang, 2026-12-18.
 package com.app.keyboard.update
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -167,11 +169,50 @@ actual object UpdatePlatform {
             return false
         }
 
+        // 优先走 PackageInstaller 会话：直接进系统安装确认页，不会弹「打开方式」选择器
+        return try {
+            installSession(context, file)
+        } catch (e: Exception) {
+            Log.w(TAG, "session install failed, fallback to intent", e)
+            installIntent(context, file)
+        }
+    }
+
+    /** 会话安装，用户只需在系统确认页点「安装」。 */
+    private fun installSession(context: Context, file: File): Boolean {
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        val sessionId = installer.createSession(params)
+        installer.openSession(sessionId).use { session ->
+            file.inputStream().use { input ->
+                session.openWrite("base.apk", 0, file.length()).use { out ->
+                    input.copyTo(out)
+                    session.fsync(out)
+                }
+            }
+            val callback = Intent(context, UpdateInstallReceiver::class.java)
+                .setAction(UpdateInstallReceiver.ACTION_RESULT)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+            val pending = PendingIntent.getBroadcast(context, sessionId, callback, flags)
+            session.commit(pending.intentSender)
+        }
+        Diag.count("update.installSession")
+        return true
+    }
+
+    /** 兜底：显式指向系统安装器，避免被 MT 管理器之类抢走。 */
+    private fun installIntent(context: Context, file: File): Boolean {
         val uri = Uri.parse("content://${context.packageName}.fileprovider/update/${file.name}")
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        val installerPkg = context.packageManager
+            .queryIntentActivities(intent, 0)
+            .map { it.activityInfo.packageName }
+            .firstOrNull { it.contains("packageinstaller") }
+        if (installerPkg != null) intent.setPackage(installerPkg)
         return try {
             context.startActivity(intent)
             Diag.count("update.installLaunched")

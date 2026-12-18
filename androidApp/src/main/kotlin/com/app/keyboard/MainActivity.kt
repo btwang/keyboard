@@ -123,14 +123,6 @@ class MainActivity : ComponentActivity(), VolumeKeyActivity, BackKeyActivity {
                 granted = BlePermission.areAllGranted(result)
             }
 
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                val lastCheck = prefs.getString("update_last_check_ms")?.toLongOrNull() ?: 0L
-                val now = System.currentTimeMillis()
-                if (prefs.getBoolean("update_auto_check", true) && now - lastCheck > 12 * 60 * 60 * 1000L) {
-                    prefs.putString("update_last_check_ms", now.toString())
-                    com.app.keyboard.update.UpdateManager.check()
-                }
-            }
 
             if (!hasSeenOnboarding) {
                 com.app.keyboard.home.OnboardingScreen(
@@ -154,6 +146,9 @@ class MainActivity : ComponentActivity(), VolumeKeyActivity, BackKeyActivity {
                 LaunchedEffect(Unit) { launcher.launch(BlePermission.requiredPermissions) }
                 PermissionGate(onRetry = { launcher.launch(BlePermission.requiredPermissions) })
             }
+
+            // 每次打开 App 自动检查更新，发现新版弹窗让用户决定
+            if (hasSeenOnboarding) com.app.keyboard.home.UpdatePromptHost(prefs)
         }
     }
 }
