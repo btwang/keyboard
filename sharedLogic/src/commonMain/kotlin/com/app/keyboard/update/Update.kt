@@ -16,7 +16,8 @@ data class UpdateInfo(
     val versionName: String,
     val tagName: String,
     val notes: String,
-    val downloadUrl: String,
+    /** 依次尝试的下载地址（GitHub 直链在前，镜像后缀由平台实现拼接）。 */
+    val urls: List<String>,
     val sizeBytes: Long,
     val pageUrl: String,
 )

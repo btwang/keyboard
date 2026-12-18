@@ -18,9 +18,23 @@ import java.net.URL
 
 private const val TAG = "Update"
 
-/** Release 源：本仓库的 GitHub Releases（公开仓库，无需 token）。 */
-private const val RELEASE_API = "https://api.github.com/repos/btwang/keyboard/releases/latest"
-private const val RELEASE_PAGE = "https://github.com/btwang/keyboard/releases/latest"
+/** 元数据源：GitHub API 为主，jsDelivr 上的 latest.json 为备（国内 API 常被污染）。 */
+private val MANIFEST_SOURCES = listOf(
+    "https://api.github.com/repos/btwang/keyboard/releases/latest",
+    "https://cdn.jsdelivr.net/gh/btwang/keyboard@main/docs/latest.json",
+    "https://raw.githubusercontent.com/btwang/keyboard/main/docs/latest.json",
+)
+
+/** 资源下载的镜像前缀，空串表示直连。国内 objects.githubusercontent.com 经常被重置。 */
+private val ASSET_MIRRORS = listOf(
+    "",
+    "https://ghfast.top/",
+    "https://gh-proxy.com/",
+    "https://ghproxy.net/",
+)
+
+private const val CONNECT_TIMEOUT_MS = 6_000
+private const val READ_TIMEOUT_MS = 20_000
 
 object UpdateAndroid {
     private var appContext: Context? = null
@@ -49,20 +63,25 @@ actual object UpdatePlatform {
 
     actual suspend fun fetchLatest(): UpdateInfo? = withContext(Dispatchers.IO) {
         val local = currentVersionName()
-        val body = httpGetString(RELEASE_API)
-        val tag = jsonString(body, "tag_name") ?: throw IllegalStateException("Release 响应缺少 tag_name")
-        Diag.count("update.checked")
-        if (compareVersions(tag, local) <= 0) return@withContext null
-
-        val apk = pickApkAsset(body) ?: throw IllegalStateException("最新 Release 没有 apk 资产")
-        UpdateInfo(
-            versionName = tag.removePrefix("v").removePrefix("V"),
-            tagName = tag,
-            notes = (jsonString(body, "body") ?: "").replace("\r", "").take(1200),
-            downloadUrl = apk.url,
-            sizeBytes = apk.size,
-            pageUrl = jsonString(body, "html_url") ?: RELEASE_PAGE,
-        )
+        var lastError: Exception? = null
+        for (source in MANIFEST_SOURCES) {
+            try {
+                val body = httpGetString(source)
+                val info = if (source.contains("api.github.com")) {
+                    parseGithubRelease(body, local)
+                } else {
+                    parseManifest(body, local)
+                }
+                Diag.count(if (source.contains("api.github.com")) "update.src.github" else "update.src.mirror")
+                // 该源可用就以它为准：返回 null 表示确实已是最新
+                return@withContext info
+            } catch (e: Exception) {
+                lastError = e
+                Log.i(TAG, "manifest source failed: $source", e)
+                Diag.count("update.src.failed")
+            }
+        }
+        throw lastError ?: IllegalStateException("没有可用的更新源")
     }
 
     actual suspend fun download(
@@ -71,55 +90,25 @@ actual object UpdatePlatform {
     ): String = withContext(Dispatchers.IO) {
         val context = UpdateAndroid.requireContext()
         val target = File(UpdateAndroid.apkDir(context), "keyboard-${info.versionName}.apk")
-        if (target.exists()) target.delete()
 
-        val conn = (URL(info.downloadUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "keyboard-updater")
-            setRequestProperty("Accept", "application/octet-stream")
-        }
-        try {
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IllegalStateException("下载失败 HTTP ${conn.responseCode}")
-            }
-            val total = conn.contentLengthLong.takeIf { it > 0 } ?: info.sizeBytes
-            var lastPercent = -1
-            conn.inputStream.use { input ->
-                target.outputStream().use { output ->
-                    val buf = ByteArray(64 * 1024)
-                    var written = 0L
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n <= 0) break
-                        output.write(buf, 0, n)
-                        written += n
-                        if (total > 0) {
-                            val percent = (written * 100 / total).toInt()
-                            if (percent != lastPercent) {
-                                lastPercent = percent
-                                onProgress(percent)
-                            }
-                        }
+        var lastError: Exception? = null
+        for (url in info.urls) {
+            for (prefix in ASSET_MIRRORS) {
+                val full = if (prefix.isEmpty()) url else prefix + url
+                try {
+                    downloadTo(target, full, info.sizeBytes, onProgress)
+                    Diag.count(if (prefix.isEmpty()) "update.dl.direct" else "update.dl.mirror")
+                    return@withContext finishVerified(context, target).also {
+                        Diag.count("update.downloaded")
                     }
+                } catch (e: Exception) {
+                    lastError = e
+                    Log.i(TAG, "download failed: $full", e)
+                    Diag.count("update.dl.failed")
                 }
             }
-        } finally {
-            conn.disconnect()
         }
-
-        // 包名/版本对不上就直接丢弃，避免把错的包推给安装器
-        val archive = context.packageManager.getPackageArchiveInfo(target.absolutePath, 0)
-        val ok = archive != null &&
-            archive.packageName == context.packageName &&
-            compareVersions(archive.versionName ?: "0", currentVersionName()) > 0
-        if (!ok) {
-            target.delete()
-            throw IllegalStateException("下载的安装包校验失败（包名或版本不符）")
-        }
-        Diag.count("update.downloaded")
-        target.absolutePath
+        throw lastError ?: IllegalStateException("下载失败：所有源都不可用")
     }
 
     actual fun install(localPath: String): Boolean {
@@ -163,13 +152,77 @@ actual object UpdatePlatform {
     }
 }
 
-private fun httpGetString(url: String): String {
+/** 支持断点续传的一次下载尝试；失败时保留半成品，换源从头补齐。 */
+private fun downloadTo(target: File, url: String, expectedSize: Long, onProgress: (Int) -> Unit) {
+    var offset = if (target.exists()) target.length() else 0L
+    if (expectedSize > 0 && offset >= expectedSize) {
+        onProgress(100)
+        return
+    }
     val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 10_000
-        readTimeout = 15_000
+        connectTimeout = CONNECT_TIMEOUT_MS
+        readTimeout = READ_TIMEOUT_MS
         instanceFollowRedirects = true
         setRequestProperty("User-Agent", "keyboard-updater")
-        setRequestProperty("Accept", "application/vnd.github+json")
+        setRequestProperty("Accept", "application/octet-stream")
+        if (offset > 0) setRequestProperty("Range", "bytes=$offset-")
+    }
+    try {
+        val code = conn.responseCode
+        if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
+            throw IllegalStateException("HTTP $code")
+        }
+        if (code == HttpURLConnection.HTTP_OK) offset = 0L
+        val total = if (expectedSize > 0) expectedSize else conn.contentLengthLong + offset
+        conn.inputStream.use { input ->
+            java.io.RandomAccessFile(target, "rw").use { out ->
+                out.seek(offset)
+                val buf = ByteArray(64 * 1024)
+                var written = offset
+                var lastPercent = -1
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    out.write(buf, 0, n)
+                    written += n
+                    if (total > 0) {
+                        val percent = (written * 100 / total).toInt()
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            onProgress(percent)
+                        }
+                    }
+                }
+            }
+        }
+        if (expectedSize > 0 && target.length() != expectedSize) {
+            throw IllegalStateException("大小不符：${target.length()} != $expectedSize")
+        }
+    } finally {
+        conn.disconnect()
+    }
+}
+
+/** 包名/版本校验，防止把错的包推给安装器。 */
+private fun finishVerified(context: Context, file: File): String {
+    val archive = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+    val ok = archive != null &&
+        archive.packageName == context.packageName &&
+        compareVersions(archive.versionName ?: "0", UpdatePlatform.currentVersionName()) > 0
+    if (!ok) {
+        file.delete()
+        throw IllegalStateException("安装包校验失败（包名或版本不符）")
+    }
+    return file.absolutePath
+}
+
+private fun httpGetString(url: String): String {
+    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        connectTimeout = CONNECT_TIMEOUT_MS
+        readTimeout = READ_TIMEOUT_MS
+        instanceFollowRedirects = true
+        setRequestProperty("User-Agent", "keyboard-updater")
+        setRequestProperty("Accept", "application/vnd.github+json, application/json")
     }
     return try {
         val code = conn.responseCode
@@ -180,7 +233,39 @@ private fun httpGetString(url: String): String {
     }
 }
 
-/** 极简 JSON 取值：只用于读 GitHub release 的扁平字段。 */
+/** GitHub Release JSON → UpdateInfo；不高于本地版本返回 null。 */
+internal fun parseGithubRelease(body: String, local: String): UpdateInfo? {
+    val tag = jsonString(body, "tag_name") ?: throw IllegalStateException("Release 缺少 tag_name")
+    if (compareVersions(tag, local) <= 0) return null
+    val apk = pickApkAssets(body)
+    if (apk.isEmpty()) throw IllegalStateException("最新 Release 没有 apk 资产")
+    return UpdateInfo(
+        versionName = tag.removePrefix("v").removePrefix("V"),
+        tagName = tag,
+        notes = (jsonString(body, "body") ?: "").replace("\r", "").take(1200),
+        urls = apk.map { it.url },
+        sizeBytes = apk.first().size,
+        pageUrl = jsonString(body, "html_url") ?: "https://github.com/btwang/keyboard/releases",
+    )
+}
+
+/** docs/latest.json → UpdateInfo；不高于本地版本返回 null。 */
+internal fun parseManifest(body: String, local: String): UpdateInfo? {
+    val version = jsonString(body, "version") ?: throw IllegalStateException("manifest 缺少 version")
+    if (compareVersions(version, local) <= 0) return null
+    val urls = jsonStringArray(body, "urls")
+    if (urls.isEmpty()) throw IllegalStateException("manifest 缺少 urls")
+    return UpdateInfo(
+        versionName = version.removePrefix("v"),
+        tagName = "v${version.removePrefix("v")}",
+        notes = (jsonString(body, "notes") ?: "").replace("\r", "").take(1200),
+        urls = urls,
+        sizeBytes = jsonNumber(body, "size") ?: 0L,
+        pageUrl = jsonString(body, "page") ?: "https://github.com/btwang/keyboard/releases",
+    )
+}
+
+/** 极简 JSON 取值：只用于读发布元数据的扁平字段。 */
 internal fun jsonString(json: String, key: String): String? {
     val pattern = Regex("\"$key\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
     val raw = pattern.find(json)?.groupValues?.get(1) ?: return null
@@ -192,17 +277,27 @@ internal fun jsonString(json: String, key: String): String? {
         .replace("\\/", "/")
 }
 
+/** 数字字段（size 之类不带引号）。 */
+internal fun jsonNumber(json: String, key: String): Long? =
+    Regex("\"$key\"\\s*:\\s*(\\d+)").find(json)?.groupValues?.get(1)?.toLongOrNull()
+
+/** 字符串数组字段。 */
+internal fun jsonStringArray(json: String, key: String): List<String> {
+    val block = Regex("\"$key\"\\s*:\\s*\\[([\\s\\S]*?)]").find(json)?.groupValues?.get(1) ?: return emptyList()
+    return Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(block).map { it.groupValues[1] }.toList()
+}
+
 internal data class ApkAsset(val url: String, val size: Long)
 
-/** 在 assets 数组里挑 apk：优先带 android 的资产，否则第一个 apk。 */
-internal fun pickApkAsset(json: String): ApkAsset? {
+/** 在 assets 数组里挑所有 apk，优先带 android 的。 */
+internal fun pickApkAssets(json: String): List<ApkAsset> {
     val pattern = Regex(
         "\"name\"\\s*:\\s*\"([^\"]*\\.apk)\"[\\s\\S]{0,400}?\"size\"\\s*:\\s*(\\d+)[\\s\\S]{0,600}?\"browser_download_url\"\\s*:\\s*\"([^\"]+)\"",
     )
     val all = pattern.findAll(json).map { m ->
-        Triple(m.groupValues[1], m.groupValues[2].toLongOrNull() ?: 0L, m.groupValues[3])
+        ApkAsset(url = m.groupValues[3], size = m.groupValues[2].toLongOrNull() ?: 0L)
+            .let { it to m.groupValues[1] }
     }.toList()
-    if (all.isEmpty()) return null
-    val best = all.firstOrNull { it.first.contains("android", ignoreCase = true) } ?: all.first()
-    return ApkAsset(url = best.third, size = best.second)
+    val preferred = all.filter { it.second.contains("android", ignoreCase = true) }.ifEmpty { all }
+    return preferred.map { it.first }
 }
