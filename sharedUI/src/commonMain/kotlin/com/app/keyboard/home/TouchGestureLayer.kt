@@ -6,6 +6,7 @@ package com.app.keyboard.home
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,6 +43,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.app.keyboard.hid.HidInputController
 import kotlin.math.roundToInt
+
+/** 120Hz 设备上一个触摸事件约 8ms，按此节流发送，位移在累加器里保留。 */
+private const val TOUCHPAD_FLUSH_INTERVAL_MS = 8L
+private const val THUMB_SIZE_DP = 28
 
 /** 起点留给点击和底部按键区判断，当前位置留给滑动和双指滚动。 */
 private data class TrackedPointer(
@@ -148,6 +154,8 @@ fun TouchGestureLayer(
             .pointerInput(sensitivity, scrollSensitivity, buttonMode, showNumpadLed) {
                 val tapSlopPx = with(density) { TouchpadGesturePolicy.TAP_SLOP_DP.dp.toPx() }
                 var scrollTravel = 0f
+                // 120Hz 屏幕每毫秒都有事件，按 8ms 节流：位移留在累加器里，链路不再被无谓帧塞满。
+                var lastFlushUptime = 0L
                 try {
                     awaitPointerEventScope {
                             while (true) {
@@ -193,8 +201,10 @@ fun TouchGestureLayer(
                                         if (old != null) pointerDownInfo[change.id] = old.copy(current = change.position)
                                     }
                                 }
-                                touchCount = activeCount
-                                isTouchActive = activeCount > 0
+                                if (activeCount != touchCount) {
+                                    touchCount = activeCount
+                                    isTouchActive = activeCount > 0
+                                }
                                 activeTouchPoints = activeIds.mapNotNull { pointerDownInfo[it]?.current }
                                 if (activeCount > maxPointersInTap) maxPointersInTap = activeCount
 
@@ -233,7 +243,11 @@ fun TouchGestureLayer(
                                             accumulatedX += (pointer.position.x - lastPointX) * sensitivity
                                             accumulatedY += (pointer.position.y - lastPointY) * sensitivity
                                             val button = if (tapDrag.move()) 1 else activeMouseButton
-                                            flushAxis { x, y -> report(button, x, y) }
+                                            val nowUptime = changes.firstOrNull()?.uptimeMillis ?: 0L
+                                            if (nowUptime - lastFlushUptime >= TOUCHPAD_FLUSH_INTERVAL_MS) {
+                                                lastFlushUptime = nowUptime
+                                                flushAxis { x, y -> report(button, x, y) }
+                                            }
                                         }
                                         lastPointX = pointer.position.x
                                         lastPointY = pointer.position.y
@@ -336,6 +350,11 @@ fun TouchGestureLayer(
                                     maxPointersInTap = 0
                                     scrollTravel = 0f
                                 }
+                                if (pointerDownInfo.isEmpty()) {
+                                    // 节流可能留下不足 8ms 的尾段位移，抬手时一次性发完。
+                                    flushAxis { x, y -> report(activeMouseButton, x, y) }
+                                    accumulatedScrollY = 0f
+                                }
                                 // 按下就吃掉这根手指，滑出触摸板仍能收到松开，避免鼠标键粘住。
                                 changes.forEach { it.consume() }
                             }
@@ -390,42 +409,38 @@ fun TouchGestureLayer(
             }
         }
 
-        // 触摸点 thumb
-        val thumbSize = 28.dp
-        if (thumbActiveAlpha > 0.01f && !showNumpadLed) {
+        // 触摸点 thumb：放在 Canvas 里，位移只触发重绘，不再整层重组（120Hz 高刷屏关键）。
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val alpha = thumbActiveAlpha
+            if (alpha <= 0.01f || showNumpadLed) return@Canvas
+            val radius = with(density) { (THUMB_SIZE_DP.dp / 2).toPx() } * thumbScale
+            val border = with(density) { 1.dp.toPx() }
+            val dot = with(density) { 3.dp.toPx() }
             activeTouchPoints.forEach { point ->
-                Box(
-                    modifier = Modifier
-                        .offset {
-                            val half = with(density) { (thumbSize / 2).toPx() }
-                            IntOffset((point.x - half).roundToInt(), (point.y - half).roundToInt())
-                        }
-                        .size(thumbSize)
-                        .graphicsLayer {
-                            scaleX = thumbScale
-                            scaleY = thumbScale
-                            alpha = thumbActiveAlpha
-                        }
-                        .shadow(
-                            4.dp,
-                            CircleShape,
-                            clip = false,
-                            ambientColor = androidx.compose.ui.graphics.Color.Black,
-                            spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.5f),
-                        )
-                        .background(
-                            Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF38383B), androidx.compose.ui.graphics.Color(0xFF232325))),
-                            CircleShape,
-                        )
-                        .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .size(6.dp)
-                            .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f), CircleShape),
-                    )
-                }
+                drawCircle(
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            androidx.compose.ui.graphics.Color(0xFF38383B),
+                            androidx.compose.ui.graphics.Color(0xFF232325),
+                        ),
+                        startY = point.y - radius,
+                        endY = point.y + radius,
+                    ),
+                    radius = radius,
+                    center = point,
+                    alpha = alpha,
+                )
+                drawCircle(
+                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f * alpha),
+                    radius = radius,
+                    center = point,
+                    style = Stroke(width = border),
+                )
+                drawCircle(
+                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f * alpha),
+                    radius = dot,
+                    center = point,
+                )
             }
         }
     }
