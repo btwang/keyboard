@@ -60,6 +60,21 @@ class UpdateParseTest {
     }
 
     @Test
+    fun parsesCaddyListing() {
+        val listing = """
+        [{"name":"keyboard-android-1.5.apk","size":11028663,"url":"./keyboard-android-1.5.apk"},
+         {"name":"keyboard-android-1.10.apk","size":12000000,"url":"./keyboard-android-1.10.apk"},
+         {"name":"latest.json","size":300,"url":"./latest.json"}]
+        """.trimIndent()
+        val info = parseListing(listing, "https://whyxp.xyz:8000/dl/", "1.5")
+        assertNotNull(info)
+        assertEquals("1.10", info!!.versionName)
+        assertEquals(12000000L, info.sizeBytes)
+        assertEquals("https://whyxp.xyz:8000/dl/keyboard-android-1.10.apk", info.urls[0])
+        assertNull(parseListing(listing, "https://whyxp.xyz:8000/dl/", "1.10"))
+    }
+
+    @Test
     fun comparesVersions() {
         assertTrue(compareVersions("v1.4", "1.3") > 0)
         assertEquals(0, compareVersions("v1.3", "1.3"))

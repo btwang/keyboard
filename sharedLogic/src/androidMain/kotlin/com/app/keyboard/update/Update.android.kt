@@ -18,11 +18,17 @@ import java.net.URL
 
 private const val TAG = "Update"
 
-/** 元数据源：GitHub API 为主，jsDelivr 上的 latest.json 为备（国内 API 常被污染）。 */
+/** 自建静态源：apk 直接丢进 /fb/files/update 就能被目录清单发现，无需改任何配置。 */
+private const val SURFACE_BASE = "https://whyxp.xyz:8000/dl/"
+
+private enum class SourceKind { MANIFEST, LISTING, GITHUB }
+
+/** 元数据源，按顺序尝试：自建 latest.json → 自建目录清单 → GitHub API → jsDelivr → raw。 */
 private val MANIFEST_SOURCES = listOf(
-    "https://api.github.com/repos/btwang/keyboard/releases/latest",
-    "https://cdn.jsdelivr.net/gh/btwang/keyboard@main/docs/latest.json",
-    "https://raw.githubusercontent.com/btwang/keyboard/main/docs/latest.json",
+    SURFACE_BASE + "latest.json" to SourceKind.MANIFEST,
+    "https://api.github.com/repos/btwang/keyboard/releases/latest" to SourceKind.GITHUB,
+    "https://cdn.jsdelivr.net/gh/btwang/keyboard@main/docs/latest.json" to SourceKind.MANIFEST,
+    "https://raw.githubusercontent.com/btwang/keyboard/main/docs/latest.json" to SourceKind.MANIFEST,
 )
 
 /** 资源下载的镜像前缀，空串表示直连。国内 objects.githubusercontent.com 经常被重置。 */
@@ -63,25 +69,50 @@ actual object UpdatePlatform {
 
     actual suspend fun fetchLatest(): UpdateInfo? = withContext(Dispatchers.IO) {
         val local = currentVersionName()
+
+        // 1) 自建静态源：目录里最新的 apk 就是最新版本，apk 丢进去即生效
+        val listing = runCatching { parseListing(httpGetString(SURFACE_BASE + "?format=json"), SURFACE_BASE, local) }
+            .onSuccess { Diag.count("update.src.listing") }
+            .onFailure { Diag.count("update.src.failed") }
+            .getOrNull()
+        if (listing != null) {
+            // 同版本若有 latest.json，用它的更新说明
+            val notes = runCatching {
+                val json = httpGetString(SURFACE_BASE + "latest.json")
+                if (jsonString(json, "version")?.removePrefix("v") == listing.versionName) {
+                    jsonString(json, "notes")?.replace("\r", "")?.take(1200) ?: ""
+                } else {
+                    ""
+                }
+            }.getOrDefault("")
+            return@withContext listing.copy(notes = notes)
+        }
+
+        // 2) 其余元数据源按顺序兜底
         var lastError: Exception? = null
-        for (source in MANIFEST_SOURCES) {
+        for ((source, kind) in MANIFEST_SOURCES) {
             try {
                 val body = httpGetString(source)
-                val info = if (source.contains("api.github.com")) {
-                    parseGithubRelease(body, local)
-                } else {
-                    parseManifest(body, local)
+                val info = when (kind) {
+                    SourceKind.GITHUB -> parseGithubRelease(body, local)
+                    SourceKind.MANIFEST -> parseManifest(body, local)
+                    SourceKind.LISTING -> null
                 }
-                Diag.count(if (source.contains("api.github.com")) "update.src.github" else "update.src.mirror")
-                // 该源可用就以它为准：返回 null 表示确实已是最新
-                return@withContext info
+                Diag.count(
+                    when (kind) {
+                        SourceKind.GITHUB -> "update.src.github"
+                        SourceKind.MANIFEST -> "update.src.manifest"
+                        SourceKind.LISTING -> "update.src.listing"
+                    },
+                )
+                if (info != null) return@withContext info
             } catch (e: Exception) {
                 lastError = e
                 Log.i(TAG, "manifest source failed: $source", e)
                 Diag.count("update.src.failed")
             }
         }
-        throw lastError ?: IllegalStateException("没有可用的更新源")
+        null
     }
 
     actual suspend fun download(
@@ -248,6 +279,29 @@ internal fun parseGithubRelease(body: String, local: String): UpdateInfo? {
         pageUrl = jsonString(body, "html_url") ?: "https://github.com/btwang/keyboard/releases",
     )
 }
+
+/** Caddy 目录清单（?format=json 或 Accept: application/json）→ 取文件名里版本最高的 apk。 */
+internal fun parseListing(body: String, baseUrl: String, local: String): UpdateInfo? {
+    val pattern = Regex("\"name\"\\s*:\\s*\"[^\"]*?keyboard-android-([0-9][0-9.]*)\\.apk\"[\\s\\S]{0,200}?\"size\"\\s*:\\s*(\\d+)")
+    val entries = pattern.findAll(body).map { it.groupValues[1] to it.groupValues[2].toLongOrNull().orZero() }
+        .filter { it.first.isNotBlank() }
+        .toList()
+    if (entries.isEmpty()) return null
+    // 用 compareVersions 两两比较，不能拿 compareVersions(x,"0") 当排序键（多位版本会并列）
+    val best = entries.reduceOrNull { a, b -> if (compareVersions(b.first, a.first) > 0) b else a } ?: return null
+    if (compareVersions(best.first, local) <= 0) return null
+    val name = "keyboard-android-${best.first}.apk"
+    return UpdateInfo(
+        versionName = best.first,
+        tagName = "v${best.first}",
+        notes = "",
+        urls = listOf(baseUrl + name),
+        sizeBytes = best.second,
+        pageUrl = "https://github.com/btwang/keyboard/releases",
+    )
+}
+
+private fun Long?.orZero(): Long = this ?: 0L
 
 /** docs/latest.json → UpdateInfo；不高于本地版本返回 null。 */
 internal fun parseManifest(body: String, local: String): UpdateInfo? {
