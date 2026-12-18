@@ -19,12 +19,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,6 +42,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.app.keyboard.prefs.AppPreferences
+import com.app.keyboard.update.UpdateManager
+import com.app.keyboard.update.UpdatePlatform
+import com.app.keyboard.update.UpdateState
 import com.app.keyboard.i18n.t
 
 private const val GITHUB_URL = "https://github.com/btwang/keyboard"
@@ -48,6 +58,18 @@ fun AboutScreen(
     val openUrl = rememberOpenUrl()
     var tapCount by remember { mutableIntStateOf(0) }
     val version = appVersionName()
+    val updateState by UpdateManager.state.collectAsState()
+    var dialogInfo by remember { mutableStateOf<com.app.keyboard.update.UpdateInfo?>(null) }
+
+    // 检查到新版、下载中、失败都在弹窗里反馈
+    LaunchedEffect(updateState) {
+        when (val s = updateState) {
+            is UpdateState.Available -> dialogInfo = s.info
+            is UpdateState.Downloading -> dialogInfo = dialogInfo ?: null
+            is UpdateState.Failed -> dialogInfo = dialogInfo
+            else -> Unit
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -115,9 +137,35 @@ fun AboutScreen(
 
         Spacer(Modifier.height(16.dp))
 
+        val updateSubtitle = when (val s = updateState) {
+            UpdateState.Idle -> t("当前版本 $version", "Current version $version")
+            UpdateState.Checking -> t("正在检查…", "Checking…")
+            UpdateState.UpToDate -> t("已是最新版本", "You are on the latest version")
+            is UpdateState.Available -> t("发现新版本 ${s.info.versionName}", "Version ${s.info.versionName} available")
+            is UpdateState.Downloading -> t("正在下载 ${s.percent}%", "Downloading ${s.percent}%")
+            is UpdateState.Ready -> t("安装包已就绪", "Installer ready")
+            is UpdateState.Failed -> t("检查失败：${s.message}", "Failed: ${s.message}")
+        }
+
         SettingsCardGroup(
             title = t("应用", "App"),
             items = listOf(
+                SettingsItemData(
+                    title = t("检查更新", "Check for updates"),
+                    subtitle = updateSubtitle,
+                    icon = {
+                        Icon(HomeIcons.Refresh, null, tint = LocalHomeColors.current.primary)
+                    },
+                    onClick = {
+                        if (updateState is UpdateState.Available) {
+                            dialogInfo = (updateState as UpdateState.Available).info
+                        } else if (UpdatePlatform.supported) {
+                            UpdateManager.check()
+                        } else {
+                            openUrl("$GITHUB_URL/releases")
+                        }
+                    },
+                ),
                 SettingsItemData(
                     title = t("更新日志", "Changelogs"),
                     subtitle = t("应用的全部更新记录", "History of all the changes made to the app"),
@@ -178,6 +226,79 @@ fun AboutScreen(
 
         Spacer(Modifier.height(32.dp))
     }
+
+    dialogInfo?.let { info ->
+        UpdateDialog(
+            info = info,
+            state = updateState,
+            onInstall = { UpdateManager.downloadAndInstall() },
+            onOpenPage = { openUrl(info.pageUrl) },
+            onDismiss = {
+                dialogInfo = null
+                UpdateManager.reset()
+            },
+        )
+    }
+}
+
+@Composable
+private fun UpdateDialog(
+    info: com.app.keyboard.update.UpdateInfo,
+    state: UpdateState,
+    onInstall: () -> Unit,
+    onOpenPage: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val downloading = state as? UpdateState.Downloading
+    val failed = state as? UpdateState.Failed
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("发现新版本 ${info.versionName}", "Version ${info.versionName} available")) },
+        text = {
+            Column {
+                Text(
+                    text = t(
+                        "当前版本 ${appVersionName()}，安装包 ${info.sizeBytes / 1024 / 1024} MB",
+                        "Installed ${appVersionName()}, package ${info.sizeBytes / 1024 / 1024} MB",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalHomeColors.current.onSurfaceVariant,
+                )
+                if (info.notes.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = info.notes.take(400),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (downloading != null) {
+                    Spacer(Modifier.height(12.dp))
+                    LinearProgressIndicator(
+                        progress = { downloading.percent / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(t("下载中 ${downloading.percent}%", "Downloading ${downloading.percent}%"))
+                }
+                if (failed != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = failed.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onInstall, enabled = downloading == null) {
+                Text(if (failed != null) t("重试", "Retry") else t("下载并安装", "Download & install"))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onOpenPage) { Text(t("发布页", "Releases")) }
+        },
+    )
 }
 
 @Composable

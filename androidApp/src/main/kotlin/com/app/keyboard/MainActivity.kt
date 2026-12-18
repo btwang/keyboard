@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity(), VolumeKeyActivity, BackKeyActivity {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         com.app.keyboard.diagnostics.DiagAndroid.attach(applicationContext)
+        com.app.keyboard.update.UpdateAndroid.attach(applicationContext)
         onBackPressedDispatcher.addCallback(this, backCallback)
         val controller = com.app.keyboard.ble.createAndroidDeviceSelectionController(applicationContext)
         val prefs = createAppPreferences(applicationContext)
@@ -120,6 +121,15 @@ class MainActivity : ComponentActivity(), VolumeKeyActivity, BackKeyActivity {
                 ActivityResultContracts.RequestMultiplePermissions(),
             ) { result ->
                 granted = BlePermission.areAllGranted(result)
+            }
+
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                val lastCheck = prefs.getString("update_last_check_ms")?.toLongOrNull() ?: 0L
+                val now = System.currentTimeMillis()
+                if (prefs.getBoolean("update_auto_check", true) && now - lastCheck > 12 * 60 * 60 * 1000L) {
+                    prefs.putString("update_last_check_ms", now.toString())
+                    com.app.keyboard.update.UpdateManager.check()
+                }
             }
 
             if (!hasSeenOnboarding) {

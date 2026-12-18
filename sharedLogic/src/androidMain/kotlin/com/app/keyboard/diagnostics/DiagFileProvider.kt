@@ -19,14 +19,20 @@ class DiagFileProvider : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val context = context ?: return null
-        val name = uri.lastPathSegment ?: return null
-        val dir = File(context.getExternalFilesDir(null) ?: context.filesDir, "diag")
+        val segments = uri.pathSegments
+        // update/<name>：升级包；<name>：诊断报告（兼容早期只有一段的 URI）
+        val (dir, name) = if (segments.size >= 2 && segments[0] == "update") {
+            File(context.cacheDir, "update") to segments[1]
+        } else {
+            File(context.getExternalFilesDir(null) ?: context.filesDir, "diag") to (segments.lastOrNull() ?: return null)
+        }
         val file = File(dir, File(name).name)
         if (!file.exists()) return null
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
-    override fun getType(uri: Uri): String = "text/plain"
+    override fun getType(uri: Uri): String =
+        if (uri.pathSegments.firstOrNull() == "update") "application/vnd.android.package-archive" else "text/plain"
 
     override fun query(
         uri: Uri,
