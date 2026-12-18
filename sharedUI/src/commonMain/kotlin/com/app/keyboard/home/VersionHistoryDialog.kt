@@ -216,15 +216,6 @@ fun VersionHistoryDialog(onDismiss: () -> Unit) {
                             Spacer(Modifier.height(6.dp))
                             Text(failed!!.message, fontSize = 11.sp, color = colors.error)
                             Row {
-                                TextButton(onClick = {
-                                    savedPath = null
-                                    chosen?.let { UpdateManager.installVersion(it) }
-                                }) {
-                                    Text(t("重试", "Retry"), fontSize = 12.sp, color = colors.primary)
-                                }
-                                TextButton(onClick = { chosen?.let { openUrl(it.url) } }) {
-                                    Text(t("用浏览器打开", "Open in browser"), fontSize = 12.sp, color = colors.primary)
-                                }
                                 TextButton(
                                     enabled = savingPercent == null,
                                     onClick = {
@@ -249,6 +240,26 @@ fun VersionHistoryDialog(onDismiss: () -> Unit) {
                                         color = colors.primary,
                                     )
                                 }
+                                TextButton(onClick = { chosen?.let { openUrl(it.url) } }) {
+                                    Text(t("用浏览器打开", "Open in browser"), fontSize = 12.sp, color = colors.primary)
+                                }
+                                TextButton(onClick = {
+                                    savedPath = null
+                                    chosen?.let { UpdateManager.installVersion(it) }
+                                }) {
+                                    Text(t("重试", "Retry"), fontSize = 12.sp, color = colors.primary)
+                                }
+                            }
+                            if (savedPath == null) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    t(
+                                        "先点「存到下载」，再卸载当前版本，从文件管理器点开该 apk 安装",
+                                        "Tap \"Save to Downloads\", uninstall this version, then open that apk from Files",
+                                    ),
+                                    fontSize = 11.sp,
+                                    color = colors.onSurfaceVariant,
+                                )
                             }
                             savedPath?.let { path ->
                                 Spacer(Modifier.height(6.dp))

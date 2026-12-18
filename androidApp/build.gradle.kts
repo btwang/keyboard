@@ -37,8 +37,8 @@ android {
         applicationId = "com.xp.keyboard"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 20
-        versionName = "1.4"
+        versionCode = 21
+        versionName = "1.5"
     }
     packaging {
         resources {
