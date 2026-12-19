@@ -24,17 +24,37 @@
   #app{position:fixed;left:0;top:0;width:1180px;height:520px;background:var(--bg);
     display:flex;flex-direction:column;transform-origin:0 0;overflow:hidden;border-radius:14px}
 
-  header{display:flex;align-items:center;gap:8px;padding:8px 10px;flex:0 0 46px;
-    background:var(--panel);border-bottom:1px solid #1f262f;overflow:hidden}
-  .pill{display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:#1c2128;
-    font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-    flex:1 1 auto;min-width:0}
-  .dot{width:9px;height:9px;border-radius:50%;background:#4b5563;flex:none}
-  .dot.on{background:var(--ok);box-shadow:0 0 8px rgba(34,197,94,.6)}
-  .spacer{flex:1 1 auto}
-  button{font:inherit;font-size:14px;color:var(--fg);background:var(--key);border:0;border-radius:10px;
-    padding:9px 14px;cursor:pointer;white-space:nowrap;flex:none}
-  button:active{filter:brightness(1.3)}
+  /* 顶栏：对齐原生 ConnectionTopBar（38dp 磨砂条：左 关闭/模式/状态灯/设备名，右 锁灯/布局/音效/主题/静音） */
+  header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 8px;flex:0 0 44px;
+    background:rgba(0,0,0,.45);border-bottom:1px solid rgba(255,255,255,.06);overflow:visible;position:relative;z-index:30}
+  .hleft,.hright{display:flex;align-items:center;gap:8px;min-width:0}
+  .fpill{display:flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:7px;
+    background:rgba(255,255,255,.15);color:#fff;font-size:11px;font-weight:700;white-space:nowrap;
+    border:0;flex:none;overflow:hidden}
+  .fpill:active{background:rgba(255,255,255,.28)}
+  .fpill .ic{font-size:12px;line-height:1;opacity:.95}
+  .fpill.sq{width:30px;padding:0;justify-content:center;font-size:14px}
+  .fpill.dev{background:none;padding:0 2px;max-width:220px;color:#fff;font-size:12px}
+  .fpill.dev:active{background:rgba(255,255,255,.12)}
+  .fpill.dev span{overflow:hidden;text-overflow:ellipsis}
+  .fpill .sw{width:9px;height:9px;border-radius:50%;background:#3b82f6;border:.5px solid #fff;flex:none}
+  .dot{width:7px;height:7px;border-radius:50%;background:#ff9800;flex:none}
+  .dot.on{background:#39ff14;box-shadow:0 0 8px rgba(57,255,20,.75)}
+  .leds{display:flex;align-items:center;gap:10px;height:30px;padding:0 9px;border-radius:7px;
+    background:rgba(255,255,255,.15);flex:none}
+  .led{display:flex;align-items:center;gap:4px;background:none;border:0;padding:0;
+    font-size:9px;font-weight:800;color:rgba(255,255,255,.4);letter-spacing:.04em;flex:none}
+  .led i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.18);display:block}
+  .led.on{color:#fff}
+  .led.on i{background:#39ff14;box-shadow:0 0 6px rgba(57,255,20,.8)}
+  .menu{position:absolute;right:8px;top:44px;display:flex;flex-direction:column;gap:6px;padding:8px;
+    background:#141a20;border:1px solid #263039;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.55);z-index:40}
+  .menu button{background:#1c2128;color:var(--fg);font-size:12px;padding:8px 14px;border-radius:8px;text-align:left}
+  .menu button[aria-pressed="true"]{background:var(--accent);color:#fff}
+  /* 媒体模式 */
+  #med{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:10px;padding:12px}
+  #med button{background:var(--key2,#1c2128);border-radius:14px;font-size:30px;color:var(--fg);border:1px solid #263039}
+  #med button:active{filter:brightness(1.3)}
   button.primary{background:var(--accent);color:#fff;font-weight:600}
   button.ghost{background:transparent;border:1px solid #2a323c;color:var(--dim)}
   button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -87,8 +107,6 @@
   .bar{display:flex;gap:8px;margin-bottom:10px}
   .bar button{flex:1}
 
-  .media{display:flex;gap:6px;padding:0 8px 8px;flex:0 0 52px}
-  .media button{flex:1;min-width:0;background:var(--key2);font-size:20px;padding:0}
 
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
     background:#1c2128;border:1px solid #2a323c;color:var(--fg);padding:10px 16px;border-radius:999px;
@@ -162,14 +180,31 @@
 <body>
 <div id="app">
   <header>
-    <button id="btnConn" class="primary">连接</button>
-    <div class="pill"><span class="dot" id="dot"></span><span id="stat">未连接</span></div>
-    <div class="spacer"></div>
-    <button id="btnScan" class="ghost">扫描</button>
-    <button id="btnMode" class="ghost">触控板</button>
-    <button id="btnSet" class="ghost">设置</button>
-    <button id="btnDiag" class="ghost">诊断</button>
-    <button id="btnFs" class="ghost">全屏</button>
+    <div class="hleft">
+      <button class="fpill" id="btnClose"><span class="ic">✕</span><span>关闭</span></button>
+      <button class="fpill" id="btnMode"><span class="ic" id="modeIc">⌨</span><span id="modeLb">键盘模式</span></button>
+      <span class="dot" id="dot"></span>
+      <button class="fpill dev" id="btnConn"><span id="stat">未连接</span></button>
+      <button class="fpill" id="btnRecon" hidden><span class="ic">↻</span><span>重新连接</span></button>
+    </div>
+    <div class="hright">
+      <div class="leds">
+        <button class="led" id="ledCaps"><i></i>CAPS</button>
+        <button class="led" id="ledNum"><i></i>NUM</button>
+        <button class="led" id="ledFn"><i></i>FN</button>
+      </div>
+      <button class="fpill" id="btnGeom"><span class="ic">⌨</span><span id="geomLb">紧凑 75%</span></button>
+      <button class="fpill" id="btnSound"><span class="ic">♪</span><span id="sndLb">经典</span></button>
+      <button class="fpill" id="btnTheme"><i class="sw" id="swTheme"></i><span id="thmLb">深灰</span></button>
+      <button class="fpill sq" id="btnMute">🔊</button>
+      <button class="fpill sq" id="btnMore">⋯</button>
+    </div>
+    <div class="menu" id="moreMenu" hidden>
+      <button id="btnScan">扫描:XP_前缀</button>
+      <button id="btnSet">设置</button>
+      <button id="btnDiag">诊断</button>
+      <button id="btnFs">全屏</button>
+    </div>
   </header>
 
   <div id="err"><span id="errMsg"></span><button id="errAct" hidden></button><button id="errClose">×</button></div>
@@ -177,7 +212,7 @@
   <main>
     <section id="kb"></section>
 
-    <section class="media">
+    <section id="med" hidden>
       <button data-cc="B6">⏮</button>
       <button data-cc="CD">⏯</button>
       <button data-cc="B5">⏭</button>
@@ -374,7 +409,7 @@ const CFG_DEF = {
   geom:'COMPACT_75', // 七套几何之一（与原生默认一致）
   touch:'balanced',  // precise | balanced | broad
   caps:'local',      // host | local
-  sound:'0',         // 0 | 1
+  sound:'soft',      // off | soft | bright
   theme:'dark',      // dark | black | light
   tpmode:'three',    // clickpad | two | three
   sens:1.35,
@@ -408,11 +443,12 @@ function applyTheme(){
 let capsLocal = false;
 let actx = null;
 function clickSound(){
-  if (CFG.sound !== '1') return;
+  if (CFG.sound === 'off' || CFG.sound === '0') return;
   try{
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     const o = actx.createOscillator(), g = actx.createGain();
-    o.type = 'square'; o.frequency.value = 1150;
+    o.type = (CFG.sound === 'bright') ? 'triangle' : 'square';
+    o.frequency.value = (CFG.sound === 'bright') ? 1750 : 1150;
     o.connect(g); g.connect(actx.destination);
     const t = actx.currentTime;
     g.gain.setValueAtTime(0.035, t);
@@ -471,10 +507,29 @@ function fit(){
 }
 
 /* ---------- BLE ---------- */
+function migrateCfg(){
+  if (CFG.sound === '1') CFG.sound = 'soft';
+  if (CFG.sound === '0' || CFG.sound == null) CFG.sound = 'off';
+}
+function syncTopLabels(){
+  const g = geomById(CFG.geom);
+  const gl = $('#geomLb'); if (gl) gl.textContent = g.t;
+  const sl = $('#sndLb'); if (sl) sl.textContent = CFG.sound === 'off' ? '静音' : (CFG.sound === 'bright' ? '清脆' : '经典');
+  const ml = $('#btnMute'); if (ml) ml.textContent = CFG.sound === 'off' ? '🔇' : '🔊';
+  const tl = $('#thmLb'); if (tl) tl.textContent = CFG.theme === 'light' ? '浅色' : (CFG.theme === 'black' ? '纯黑' : '深灰');
+  const sw = $('#swTheme'); if (sw) sw.style.background = CFG.theme === 'light' ? '#d1d5db' : (CFG.theme === 'black' ? '#000' : '#3b82f6');
+  migrateCfg();
+  $('#ledCaps').classList.toggle('on', !!capsLocal);
+  $('#ledNum').classList.toggle('on', CFG.pad === 'numpad');
+  const sel = document.querySelector('select.sel');
+  if (sel && sel.value !== CFG.geom) sel.value = CFG.geom;
+}
 function setStat(){
   dotEl.className = 'dot' + (connected ? ' on' : '');
-  statEl.textContent = connected ? ((dev && dev.name) ? dev.name : '已连接') : '未连接';
-  $('#btnConn').textContent = connected ? '断开' : '连接';
+  statEl.textContent = connected ? ((dev && dev.name) ? dev.name : '已连接') : '未连接·点此连接';
+  const rec = $('#btnRecon');
+  if (rec) rec.hidden = connected;
+  syncTopLabels();
 }
 
 const STRATS = [
@@ -1120,8 +1175,8 @@ function buildSettings(){
     [{v:'precise', t:'精准'}, {v:'balanced', t:'均衡'}, {v:'broad', t:'宽松'}]));
   g1.appendChild(rowSeg('大写锁定', '跟随主机指示需主机回报 LED，H5 无法读取', 'caps',
     [{v:'host', t:'交给主机'}, {v:'local', t:'本机记录'}]));
-  g1.appendChild(rowSwitch('按键音效', '按下按键时播放合成点击音', () => CFG.sound === '1',
-    (v) => { CFG.sound = v ? '1' : '0'; saveCfg(); }));
+  g1.appendChild(rowSwitch('按键音效', '按下按键时播放合成点击音', () => CFG.sound !== 'off' && CFG.sound !== '0',
+    (v) => { CFG.sound = v ? 'soft' : 'off'; saveCfg(); syncTopLabels(); }));
   set.appendChild(g1);
 
   const g2 = el('div', 'grp');
@@ -1196,7 +1251,7 @@ function applyTp(){
     : (CFG.modpos === 'right' ? 'flex-end' : 'space-between');
 }
 function applyAll(){
-  applyTheme(); applyLayout(); applyTouchArea(); applyTp(); applyGamepadConsole();
+  applyTheme(); applyLayout(); applyTouchArea(); applyTp(); applyGamepadConsole(); syncTopLabels();
 }
 
 /* ---------- 数字键盘 ---------- */
@@ -1376,16 +1431,28 @@ function applyGamepadConsole(){
   }
 }
 
+const MODES = [
+  {id:'kb',  ic:'⌨', lb:'键盘模式'},
+  {id:'tp',  ic:'▭', lb:'触控板模式'},
+  {id:'gp',  ic:'🎮', lb:'手柄模式'},
+  {id:'med', ic:'♪', lb:'媒体模式'}
+];
+let curPanel = 'kb';
+
 function showPanel(p){
+  curPanel = p;
   $('#kb').hidden = p !== 'kb';
   $('#tp').hidden = p !== 'tp';
-  document.querySelector('.media').hidden = p !== 'kb';
+  $('#gp').hidden = p !== 'gp';
+  $('#med').hidden = p !== 'med';
   $('#diag').hidden = p !== 'diag';
   $('#set').hidden = p !== 'set';
-  $('#gp').hidden = p !== 'gp';
-  $('#btnMode').textContent = (p === 'kb') ? '触控板' : (p === 'tp' ? '手柄' : '键盘');
+  const m = MODES.find(x => x.id === p);
+  $('#modeIc').textContent = m ? m.ic : '⚙';
+  $('#modeLb').textContent = m ? m.lb : (p === 'set' ? '设置' : '诊断');
   $('#btnDiag').setAttribute('aria-pressed', String(p === 'diag'));
   $('#btnSet').setAttribute('aria-pressed', String(p === 'set'));
+  $('#moreMenu').hidden = true;
 }
 function setMode(mode){ showPanel(mode); }
 
@@ -1398,14 +1465,67 @@ function bindUi(){
     }
     await pick();
   };
-  $('#btnScan').onclick = () => { cycleStrat(); };
-  $('#btnMode').onclick = () => {
-    const next = !$('#tp').hidden ? 'gp' : (!$('#gp').hidden ? 'kb' : 'tp');
-    showPanel(next);
+  $('#btnScan').onclick = () => { cycleStrat(); $('#moreMenu').hidden = true; };
+  $('#btnClose').onclick = async () => {
+    if (!connected){ toast('未连接'); return; }
+    try{ await dev.gatt.disconnect(); }catch(_){}
+    onDisconnected();
   };
+  $('#btnRecon').onclick = () => { reconnectKnown(); };
+  // 模式循环：键盘 → 触控板 → 手柄 → 媒体
+  $('#btnMode').onclick = () => {
+    const order = ['kb','tp','gp','med'];
+    const i = order.indexOf(curPanel);
+    showPanel(order[(i < 0 ? 0 : i + 1) % order.length]);
+  };
+  // 布局循环（与 App 顶栏一致：点一下换一套）
+  $('#btnGeom').onclick = () => {
+    const i = GEOMS.findIndex(g => g.id === CFG.geom);
+    CFG.geom = GEOMS[(i + 1) % GEOMS.length].id;
+    saveCfg(); applyLayout(); syncTopLabels();
+  };
+  // 音效循环
+  $('#btnSound').onclick = () => {
+    const order = ['off','soft','bright'];
+    CFG.sound = order[(order.indexOf(CFG.sound) + 1) % order.length];
+    saveCfg(); syncTopLabels();
+  };
+  $('#btnMute').onclick = () => {
+    CFG.sound = (CFG.sound === 'off') ? 'soft' : 'off';
+    saveCfg(); syncTopLabels();
+  };
+  // 主题循环
+  $('#btnTheme').onclick = () => {
+    const order = ['dark','black','light'];
+    CFG.theme = order[(order.indexOf(CFG.theme) + 1) % order.length];
+    saveCfg(); applyTheme(); syncTopLabels();
+  };
+  // 锁灯
+  $('#ledCaps').onclick = () => {
+    capsLocal = !capsLocal;
+    if (capsLocal) modMask |= MOD.shift; else modMask &= ~MOD.shift;
+    paintMods(); flushKeyboard(); syncTopLabels();
+    if (connected) mouseClick(0);   // 保活一次，确保修饰位刷新到主机
+  };
+  $('#ledNum').onclick = () => {
+    CFG.pad = (CFG.pad === 'numpad') ? 'trackpad' : 'numpad';
+    saveCfg(); applyTp(); syncTopLabels();
+    if (CFG.pad === 'numpad') showPanel('tp');
+  };
+  $('#ledFn').onclick = () => toast('Fn 组合层需要原生 App');
+  // 更多菜单
+  $('#btnMore').onclick = (e) => {
+    e.stopPropagation();
+    $('#moreMenu').hidden = !$('#moreMenu').hidden;
+  };
+  $('#moreMenu').addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#moreMenu') && !e.target.closest('#btnMore')) $('#moreMenu').hidden = true;
+  });
   $('#btnSet').onclick = () => showPanel($('#set').hidden ? 'set' : 'kb');
   $('#btnDiag').onclick = () => showPanel($('#diag').hidden ? 'diag' : 'kb');
   $('#btnFs').onclick = async () => {
+    $('#moreMenu').hidden = true;
     try{
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
       else await document.exitFullscreen();
@@ -1505,10 +1625,7 @@ function boot(){
     CFG.geom = q.get('geom'); applyLayout();
   }
   if (q.get('mode') === 'diag'){
-    $('#diag').hidden = false;
-    $('#kb').hidden = true;
-    document.querySelector('.media').hidden = true;
-    $('#btnDiag').setAttribute('aria-pressed', 'true');
+    showPanel('diag');
   }
 
   if (!navigator.bluetooth){
