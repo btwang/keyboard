@@ -97,6 +97,7 @@
     <button id="btnConn" class="primary">连接</button>
     <div class="pill"><span class="dot" id="dot"></span><span id="stat">未连接</span></div>
     <div class="spacer"></div>
+    <button id="btnScan" class="ghost">扫描</button>
     <button id="btnMode" class="ghost">触控板</button>
     <button id="btnDiag" class="ghost">诊断</button>
     <button id="btnFs" class="ghost">全屏</button>
@@ -244,11 +245,34 @@ function setStat(){
   $('#btnConn').textContent = connected ? '断开' : '连接';
 }
 
-function requestDevice(kind){
-  const opts = (kind === 'all')
-    ? { acceptAllDevices:true, optionalServices:[SVC] }
-    : { filters:[{ services:[SVC] }], optionalServices:[SVC] };
-  return navigator.bluetooth.requestDevice(opts);
+const STRATS = [
+  { id:'prefix', label:'XP_前缀', opts:{ filters:[{ namePrefix:'XP_' }], optionalServices:[SVC] } },
+  { id:'svc',    label:'服务FFE0', opts:{ filters:[{ services:[SVC] }], optionalServices:[SVC] } },
+  { id:'all',    label:'全部设备', opts:{ acceptAllDevices:true, optionalServices:[SVC] } }
+];
+let stratIdx = 0;
+try{
+  const saved = localStorage.getItem('kb_scan_strat');
+  const k = STRATS.findIndex(x => x.id === saved);
+  if (k >= 0) stratIdx = k;
+}catch(_){}
+
+function curStrat(){ return STRATS[stratIdx]; }
+
+function requestDevice(){
+  return navigator.bluetooth.requestDevice(curStrat().opts);
+}
+
+function syncScanBtn(){
+  const b = $('#btnScan');
+  if (b) b.textContent = '扫描:' + curStrat().label;
+  try{ localStorage.setItem('kb_scan_strat', curStrat().id); }catch(_){}
+}
+
+function cycleStrat(){
+  stratIdx = (stratIdx + 1) % STRATS.length;
+  syncScanBtn();
+  toast('扫描方式：' + curStrat().label);
 }
 
 async function envInfo(){
@@ -261,8 +285,8 @@ async function envInfo(){
   return parts.join(' ');
 }
 
-async function pick(kind){
-  kind = kind || 'all';
+async function pick(){
+  const strat = curStrat();
   if (!navigator.bluetooth){
     showErr('这个浏览器没有 Web Bluetooth。iOS 请用 Bluefy / WebBLE 打开本页。');
     return;
@@ -272,12 +296,12 @@ async function pick(kind){
   // 中间不能 await 任何东西，否则 iOS/Bluefy 会直接抛 Error。
   let p;
   try{
-    p = requestDevice(kind);
+    p = requestDevice();
   }catch(e){
     p = Promise.reject(e);
   }
   envInfo().then((x) => log('环境 ' + x));
-  log('扫描方式: ' + (kind === 'all' ? '全部设备' : '按 0xFFE0 过滤'));
+  log('扫描方式: ' + strat.label + ' opts=' + JSON.stringify(strat.opts));
   try{
     dev = await p;
     log('已选设备: ' + (dev.name || '(无名称)') + ' / ' + dev.id);
@@ -288,8 +312,8 @@ async function pick(kind){
     log('requestDevice 异常: name=' + n + ' message=' + msg);
 
     if (n === 'NotFoundError'){
-      showErr('选择器里没挑中设备或没有匹配项。换成「全部设备」再扫一次，找 XP_ 开头的。',
-              '全部设备扫描', () => pick('all'));
+      showErr('没挑中设备或没有匹配项（方式=' + strat.label + '）。换一种扫描方式，或确认 dongle 已上电。',
+              '换方式重试', () => { cycleStrat(); pick(); });
       return;
     }
     if (n === 'SecurityError'){
@@ -300,32 +324,25 @@ async function pick(kind){
       showErr('该浏览器不支持蓝牙扫描。iOS 用 Bluefy / WebBLE，Android 用 Chrome。');
       return;
     }
-    if (kind === 'filtered'){
-      showErr('按服务过滤扫描失败（' + n + '）。改用「全部设备」再扫一次。',
-              '全部设备扫描', () => pick('all'));
-      return;
-    }
-    // 全部设备模式下的通用 Error：多半是系统蓝牙/授权层面。把环境信息拼进提示里，一眼定位。
     const info = await envInfo();
     log('失败时环境: ' + info);
 
-    // 兜底：如果能拿到已授权设备，跳过选择器直接连
+    // 兜底：已授权设备可跳过选择器直接连
     try{
       if (navigator.bluetooth.getDevices){
         const list = await navigator.bluetooth.getDevices();
-        log('已授权设备 ' + list.length + ' 个');
+        log('已授权设备 ' + list.length + ' 个: ' + list.map(d => d.name || d.id).join(', '));
         if (list.length){
           dev = list[0];
-          showErr('扫描被拒（' + n + '），但找到已授权设备，直接尝试连接它…');
+          showErr('扫描被拒（' + n + '），改用已授权设备 ' + (dev.name || dev.id) + ' 直连…');
           await attach();
           return;
         }
       }
     }catch(_){}
 
-    showErr('扫描失败（' + n + (msg !== '(无 message)' ? ': ' + msg : '') + '）｜' + info +
-            '。逐项查：蓝牙开关 → Bluefy 的系统蓝牙权限 → 是否 https → dongle 是否上电。',
-            '重试', () => pick('all'));
+    showErr('扫描失败（' + n + (msg !== '(无 message)' ? ': ' + msg : '') + '，方式=' + strat.label + '）｜' + info,
+            '换方式重试', () => { cycleStrat(); pick(); });
   }
 }
 
@@ -348,7 +365,7 @@ async function attach(){
     server = await withTimeout(dev.gatt.connect(), 15000, 'gatt.connect');
   }catch(e){
     showErr('连不上这个设备（' + e.name + (e.message ? ': ' + e.message : '') + '）。确认 dongle 没被电脑/原生 App 占着，靠近点再试。',
-            '重试', () => pick('all'));
+            '重试', () => pick());
     throw e;
   }
   log('GATT 已连接，找服务…');
@@ -671,8 +688,9 @@ function bindUi(){
       onDisconnected();
       return;
     }
-    await pick('all');
+    await pick();
   };
+  $('#btnScan').onclick = () => { cycleStrat(); };
   $('#btnMode').onclick = () => setMode($('#kb').hidden ? 'kb' : 'tp');
   $('#btnDiag').onclick = () => {
     const d = $('#diag');
@@ -754,7 +772,7 @@ function bindUi(){
 /* ---------- boot ---------- */
 function boot(){
   buildKeyboard(); buildTouchpad(); buildMedia(); bindUi();
-  setStat(); refreshKv(); fit();
+  setStat(); refreshKv(); fit(); syncScanBtn();
 
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', () => setTimeout(fit, 250));
