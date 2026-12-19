@@ -250,31 +250,72 @@ function requestDevice(kind){
   return navigator.bluetooth.requestDevice(opts);
 }
 
+async function envInfo(){
+  const parts = ['secure:' + (window.isSecureContext ? 'y' : 'n')];
+  try{
+    if (navigator.bluetooth && navigator.bluetooth.getAvailability)
+      parts.push('adapter:' + (await navigator.bluetooth.getAvailability() ? 'on' : 'off'));
+  }catch(_){ parts.push('adapter:?'); }
+  if (window.bluefy) parts.push('bluefy');
+  return parts.join(' ');
+}
+
 async function pick(kind){
-  kind = kind || 'filtered';
+  kind = kind || 'all';
   if (!navigator.bluetooth){
     showErr('这个浏览器没有 Web Bluetooth。iOS 请用 Bluefy / WebBLE 打开本页。');
     return;
   }
+  hideErr();
+  // 注意：requestDevice 必须在用户手势的同一任务里同步发起，
+  // 中间不能 await 任何东西，否则 iOS/Bluefy 会直接抛 Error。
+  let p;
   try{
-    log('打开设备选择器（' + (kind === 'all' ? '全部设备' : '按 0xFFE0 过滤') + '）');
-    dev = await requestDevice(kind);
+    p = requestDevice(kind);
+  }catch(e){
+    p = Promise.reject(e);
+  }
+  envInfo().then((x) => log('环境 ' + x));
+  log('扫描方式: ' + (kind === 'all' ? '全部设备' : '按 0xFFE0 过滤'));
+  try{
+    dev = await p;
     log('已选设备: ' + (dev.name || '(无名称)') + ' / ' + dev.id);
-    hideErr();
     await attach();
   }catch(e){
     const n = (e && e.name) ? e.name : 'Error';
+    const msg = (e && e.message) ? e.message : '(无 message)';
+    log('requestDevice 异常: name=' + n + ' message=' + msg);
+
     if (n === 'NotFoundError'){
-      showErr('没找到广播 0xFFE0 的设备（也可能你取消了选择）。点右边「全部设备」，在里面找 XP_ 开头的。',
-              '全部设备', () => pick('all'));
-    } else if (n === 'SecurityError'){
-      showErr('蓝牙权限被拒或非安全上下文。请用 https://whyxp.xyz:8000 打开，并在弹窗里允许蓝牙。');
-    } else if (n === 'NotSupportedError'){
-      showErr('该浏览器不支持蓝牙扫描，换 Bluefy / Chrome 试试。');
-    } else {
-      showErr('选择设备失败：' + n + ' ' + (e.message || ''));
+      showErr('选择器里没挑中设备或没有匹配项。换成「全部设备」再扫一次，找 XP_ 开头的。',
+              '全部设备扫描', () => pick('all'));
+      return;
     }
+    if (n === 'SecurityError'){
+      showErr('蓝牙权限被拒，或页面不是安全上下文（需 https）。在手机设置里给 Bluefy 允许蓝牙，再刷新本页。');
+      return;
+    }
+    if (n === 'NotSupportedError'){
+      showErr('该浏览器不支持蓝牙扫描。iOS 用 Bluefy / WebBLE，Android 用 Chrome。');
+      return;
+    }
+    if (kind === 'filtered'){
+      showErr('按服务过滤扫描失败（' + n + '）。改用「全部设备」再扫一次。',
+              '全部设备扫描', () => pick('all'));
+      return;
+    }
+    // 全部设备模式下的通用 Error：多半是系统蓝牙/授权层面
+    showErr('扫描失败（' + n + ': ' + msg + '）。请确认：①手机蓝牙已打开 ②Bluefy 允许了蓝牙权限 ③dongle 已上电。',
+            '重试', () => pick('all'));
   }
+}
+
+function withTimeout(p, ms, label){
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(label + ' 超时 ' + (ms/1000) + 's')), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); },
+           (e) => { clearTimeout(t); reject(e); });
+  });
 }
 
 async function attach(){
@@ -285,15 +326,16 @@ async function attach(){
   log('gatt.connect() …');
   let server;
   try{
-    server = await dev.gatt.connect();
+    server = await withTimeout(dev.gatt.connect(), 15000, 'gatt.connect');
   }catch(e){
-    showErr('连不上这个设备：' + e.name + '。确认 dongle 没被电脑/原生 App 占着，并靠近点再试。');
+    showErr('连不上这个设备（' + e.name + (e.message ? ': ' + e.message : '') + '）。确认 dongle 没被电脑/原生 App 占着，靠近点再试。',
+            '重试', () => pick('all'));
     throw e;
   }
   log('GATT 已连接，找服务…');
   let svc;
   try{
-    svc = await server.getPrimaryService(SVC);
+    svc = await withTimeout(server.getPrimaryService(SVC), 10000, 'getPrimaryService');
   }catch(e){
     let names = [];
     try{ names = (await server.getPrimaryServices()).map(s => s.uuid); }catch(_){}
@@ -610,7 +652,7 @@ function bindUi(){
       onDisconnected();
       return;
     }
-    await pick('filtered');
+    await pick('all');
   };
   $('#btnMode').onclick = () => setMode($('#kb').hidden ? 'kb' : 'tp');
   $('#btnDiag').onclick = () => {
