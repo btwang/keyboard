@@ -308,10 +308,14 @@ async function pick(){
     log('已选设备: ' + (dev.name || '(无名称)') + ' / ' + dev.id);
     await attach();
   }catch(e){
-    const n = (e && e.name) ? e.name : 'Error';
-    const msg = (e && e.message) ? e.message : '(无 message)';
+    // Bluefy 会用数字 reject（ctor:Number），必须把数字本身记下来
+    const n = (e && e.name) ? e.name : ('typeof:' + typeof e);
+    const msg = (e && e.message) ? e.message
+              : (typeof e === 'number' ? ('code=' + e)
+              : (typeof e === 'string' ? e : '(无 message)'));
     log('requestDevice 异常: name=' + n + ' message=' + msg);
     log('detail: ' + JSON.stringify({
+      raw:String(e), type:typeof e,
       name:n, message:msg, code:(e && e.code) || '',
       ctor:(e && e.constructor && e.constructor.name) || '',
       stack:((e && e.stack) || '').split('\n').slice(0,3).join(' | ')
