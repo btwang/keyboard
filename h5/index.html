@@ -86,6 +86,36 @@
     font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:88vw;text-align:center;z-index:9}
   .toast.show{opacity:1}
 
+  /* 设置页 */
+  #set{flex:1;overflow:auto;padding:10px 18px 18px;-webkit-overflow-scrolling:touch}
+  .grp{margin:0 0 14px}
+  .grp h3{margin:14px 0 6px;font-size:11px;color:var(--dim);letter-spacing:.12em;font-weight:600}
+  .item{display:flex;align-items:center;gap:14px;padding:8px 0;border-bottom:1px solid #1b222a;min-width:0}
+  .item .lb{flex:1 1 auto;font-size:14px;min-width:0}
+  .item .lb small{display:block;color:#6b7480;font-size:11.5px;margin-top:2px}
+  .seg{display:flex;background:#11161b;border:1px solid #242d36;border-radius:10px;overflow:hidden;flex:none}
+  .seg button{background:transparent;border:0;border-radius:0;color:var(--dim);padding:7px 10px;font-size:13px}
+  .seg button.on{background:var(--accent);color:#fff}
+  .sw{width:46px;height:27px;border-radius:999px;background:#2a323c;position:relative;flex:none;transition:background .15s}
+  .sw.on{background:var(--accent)}
+  .sw i{position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .15s}
+  .sw.on i{transform:translateX(19px)}
+  input[type=range]{width:150px;flex:none;accent-color:#3b82f6}
+
+  #numpad{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px;min-height:0}
+  #numpad .k{display:flex;align-items:center;justify-content:center;background:var(--key);
+    border:1px solid #232a33;border-radius:12px;font-size:22px}
+  #numpad .k.down{background:#374151}
+  #numpad .k.acc{background:#2a1414;border-color:#5b2a2a;color:#ffb4b4}
+
+  .tpmods{display:flex;gap:6px;flex:0 0 44px;padding:0 10px}
+  .tpmods button{flex:1;font-size:13px;padding:0}
+
+  body.light{--bg:#eef1f5;--panel:#f7f9fb;--key:#ffffff;--key2:#e6ebf1;--fg:#10151b;--dim:#5b6672}
+  body.light .key,body.light #numpad .k{border-color:#d5dce5}
+  body.light .item{border-bottom-color:#dde3ea}
+  body.light .seg{background:#e9eef4;border-color:#d5dce5}
+
   #rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
     background:rgba(8,10,13,.94);color:#c8d0da;font-size:17px;text-align:center;padding:30px;z-index:20;line-height:1.8}
   #rotate.show{display:flex}
@@ -99,6 +129,7 @@
     <div class="spacer"></div>
     <button id="btnScan" class="ghost">扫描</button>
     <button id="btnMode" class="ghost">触控板</button>
+    <button id="btnSet" class="ghost">设置</button>
     <button id="btnDiag" class="ghost">诊断</button>
     <button id="btnFs" class="ghost">全屏</button>
   </header>
@@ -122,12 +153,21 @@
         <div class="hint">单指滑动＝鼠标　双指上下＝滚轮<br>轻点＝左键　长按＝右键</div>
         <div class="cursor" id="cursor"></div>
       </div>
-      <div class="tpbtns">
+      <div id="numpad" hidden></div>
+      <div class="tpmods" id="tpmods" hidden>
+        <button data-tmod="ctrl">Ctrl</button>
+        <button data-tmod="alt">Alt</button>
+        <button data-tmod="gui">Win</button>
+        <button data-tmod="shift">Shift</button>
+      </div>
+      <div class="tpbtns" id="tpbtns">
         <button data-mb="1">左键</button>
         <button data-mb="4">中键</button>
         <button data-mb="2">右键</button>
       </div>
     </section>
+
+    <section id="set" hidden></section>
 
     <section id="diag" hidden>
       <div class="bar">
@@ -201,6 +241,60 @@ const heldKeys = new Set();
 let modMask = 0;
 const modEls = new Map();
 const stats = { writes:0, errors:0, blocks:[], gaps:[], last:0 };
+
+/* ---------- 配置 ---------- */
+const CFG_DEF = {
+  layout:'full',     // full | compact
+  touch:'balanced',  // precise | balanced | broad
+  caps:'local',      // host | local
+  sound:'0',         // 0 | 1
+  theme:'dark',      // dark | black | light
+  tpmode:'three',    // clickpad | two | three
+  sens:1.35,
+  modpos:'off',      // off | left | right | both
+  write:'auto',      // auto | wnr | wr
+  pad:'trackpad'     // trackpad | numpad
+};
+const CFG = Object.assign({}, CFG_DEF);
+try{ Object.assign(CFG, JSON.parse(localStorage.getItem('kb_cfg') || '{}')); }catch(_){}
+function saveCfg(){ try{ localStorage.setItem('kb_cfg', JSON.stringify(CFG)); }catch(_){} }
+
+const THEMES = {
+  dark:  { bg:'#0b0d10', panel:'#14181d', key:'#1c2128', key2:'#262d36', fg:'#e6e9ee', dim:'#8b949e' },
+  black: { bg:'#000000', panel:'#0a0c0e', key:'#14181c', key2:'#1d232a', fg:'#e6e9ee', dim:'#8b949e' },
+  light: { bg:'#eef1f5', panel:'#f7f9fb', key:'#ffffff', key2:'#e6ebf1', fg:'#10151b', dim:'#5b6672' }
+};
+function applyTheme(){
+  const t = THEMES[CFG.theme] || THEMES.dark;
+  const r = document.documentElement.style;
+  r.setProperty('--bg', t.bg); r.setProperty('--panel', t.panel);
+  r.setProperty('--key', t.key); r.setProperty('--key2', t.key2);
+  r.setProperty('--fg', t.fg); r.setProperty('--dim', t.dim);
+  document.body.classList.toggle('light', CFG.theme === 'light');
+}
+
+let capsLocal = false;
+let actx = null;
+function clickSound(){
+  if (CFG.sound !== '1') return;
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square'; o.frequency.value = 1150;
+    o.connect(g); g.connect(actx.destination);
+    const t = actx.currentTime;
+    g.gain.setValueAtTime(0.035, t);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.045);
+    o.start(t); o.stop(t + 0.05);
+  }catch(_){}
+}
+function haptic(){ if (navigator.vibrate) try{ navigator.vibrate(8); }catch(_){} }
+function useWNR(){
+  if (CFG.write === 'wnr') return true;
+  if (CFG.write === 'wr') return false;
+  return canWNR;
+}
+
 let chain = Promise.resolve();
 
 const $ = s => document.querySelector(s);
@@ -437,7 +531,7 @@ function writeFrame(bytes){
     stats.last = now;
     const t0 = performance.now();
     try{
-      if (canWNR) await chr.writeValueWithoutResponse(buf);
+      if (useWNR()) await chr.writeValueWithoutResponse(buf);
       else await chr.writeValueWithResponse(buf);
       stats.writes++;
       stats.blocks.push(performance.now() - t0);
@@ -462,11 +556,13 @@ function keyboardReport(){
 function flushKeyboard(){ writeFrame(keyboardReport()); }
 function pressKey(code){
   if (heldKeys.size >= 6) return;
-  heldKeys.add(code); flushKeyboard();
+  heldKeys.add(code);
+  clickSound(); haptic();
+  flushKeyboard();
 }
 function releaseKey(code){
   heldKeys.delete(code); flushKeyboard();
-  if (modMask){ modMask = 0; paintMods(); flushKeyboard(); }
+  if (modMask && !capsLocal){ modMask = 0; paintMods(); flushKeyboard(); }
 }
 function toggleMod(name){ modMask ^= MOD[name]; paintMods(); flushKeyboard(); }
 function paintMods(){
@@ -521,7 +617,15 @@ function buildKeyboard(){
     el.classList.add('down');
     pressed.set(e.pointerId, el);
     if (el.dataset.mod){ toggleMod(el.dataset.mod); return; }
-    pressKey(Number(el.dataset.code));
+    const code = Number(el.dataset.code);
+    if (code === K.CAPS && CFG.caps === 'local'){
+      capsLocal = !capsLocal;
+      el.classList.toggle('on', capsLocal);
+      if (capsLocal) modMask |= MOD.shift; else modMask &= ~MOD.shift;
+      paintMods(); flushKeyboard();
+      return;
+    }
+    pressKey(code);
   }, { passive:false });
 
   const up = (e) => {
@@ -564,7 +668,7 @@ function schedulePad(){ if (!rafId) rafId = requestAnimationFrame(padLoop); }
 
 function buildTouchpad(){
   const pad = $('#pad'), cursor = $('#cursor');
-  const SENS = 1.35;
+  const SENS = () => Number(CFG.sens) || 1.35;
 
   pad.addEventListener('pointerdown', (e) => {
     try{ pad.setPointerCapture(e.pointerId); }catch(_){}
@@ -607,7 +711,7 @@ function buildTouchpad(){
     const dx = e.clientX - lastPt.x, dy = e.clientY - lastPt.y;
     lastPt = { x:e.clientX, y:e.clientY };
     moved += Math.abs(dx) + Math.abs(dy);
-    accX += dx * SENS; accY += dy * SENS;
+    accX += dx * SENS(); accY += dy * SENS();
     schedulePad();
   }, { passive:true });
 
@@ -630,6 +734,16 @@ function buildTouchpad(){
   };
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
+
+  document.querySelectorAll('[data-tmod]').forEach(b => {
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!connected) return;
+      toggleMod(b.dataset.tmod);
+      b.classList.toggle('on');
+      setTimeout(() => b.classList.remove('on'), 160);
+    });
+  });
 
   document.querySelectorAll('[data-mb]').forEach(b => {
     b.addEventListener('pointerdown', (e) => {
@@ -696,12 +810,178 @@ function releaseAll(){
 }
 
 /* ---------- UI ---------- */
-function setMode(mode){
-  $('#kb').hidden = mode !== 'kb';
-  $('#tp').hidden = mode !== 'tp';
-  document.querySelector('.media').hidden = mode !== 'kb';
-  $('#btnMode').textContent = (mode === 'kb') ? '触控板' : '键盘';
+/* ---------- 设置页 ---------- */
+function el(tag, cls, txt){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
 }
+function rowSeg(title, sub, key, opts){
+  const row = el('div', 'item');
+  const lb = el('div', 'lb');
+  lb.appendChild(el('span', null, title));
+  if (sub) lb.appendChild(el('small', null, sub));
+  const seg = el('div', 'seg');
+  for (const o of opts){
+    const b = el('button', CFG[key] === o.v ? 'on' : '', o.t);
+    b.onclick = () => {
+      CFG[key] = o.v; saveCfg();
+      for (const c of [...seg.children]) c.classList.toggle('on', c === b);
+      applyAll();
+    };
+    seg.appendChild(b);
+  }
+  row.appendChild(lb); row.appendChild(seg);
+  return row;
+}
+function rowSwitch(title, sub, get, set){
+  const row = el('div', 'item');
+  const lb = el('div', 'lb');
+  lb.appendChild(el('span', null, title));
+  if (sub) lb.appendChild(el('small', null, sub));
+  const sw = el('div', 'sw' + (get() ? ' on' : ''));
+  sw.appendChild(el('i'));
+  sw.onclick = () => { set(!get()); sw.classList.toggle('on', get()); applyAll(); };
+  row.appendChild(lb); row.appendChild(sw);
+  return row;
+}
+function rowRange(title, sub, key, min, max, step){
+  const row = el('div', 'item');
+  const lb = el('div', 'lb');
+  lb.appendChild(el('span', null, title));
+  if (sub) lb.appendChild(el('small', null, sub));
+  const inp = document.createElement('input');
+  inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = CFG[key];
+  inp.oninput = () => { CFG[key] = Number(inp.value); saveCfg(); applyAll(); };
+  row.appendChild(lb); row.appendChild(inp);
+  return row;
+}
+
+function buildSettings(){
+  const set = $('#set');
+  set.innerHTML = '';
+
+  const g1 = el('div', 'grp');
+  g1.appendChild(el('h3', null, '键盘'));
+  g1.appendChild(rowSeg('输入布局', '紧凑模式隐藏 F 行，键位更大', 'layout',
+    [{v:'full', t:'全尺寸'}, {v:'compact', t:'紧凑'}]));
+  g1.appendChild(rowSeg('按键触控区域', '宽松更容易按中，也更易误触', 'touch',
+    [{v:'precise', t:'精准'}, {v:'balanced', t:'均衡'}, {v:'broad', t:'宽松'}]));
+  g1.appendChild(rowSeg('大写锁定', '跟随主机指示需主机回报 LED，H5 无法读取', 'caps',
+    [{v:'host', t:'交给主机'}, {v:'local', t:'本机记录'}]));
+  g1.appendChild(rowSwitch('按键音效', '按下按键时播放合成点击音', () => CFG.sound === '1',
+    (v) => { CFG.sound = v ? '1' : '0'; saveCfg(); }));
+  set.appendChild(g1);
+
+  const g2 = el('div', 'grp');
+  g2.appendChild(el('h3', null, '触控板'));
+  g2.appendChild(rowSeg('按键模式', 'Clickpad 用双指点按代替右键', 'tpmode',
+    [{v:'clickpad', t:'整体点击'}, {v:'two', t:'双键'}, {v:'three', t:'三键'}]));
+  g2.appendChild(rowRange('灵敏度', '数值越大鼠标移动越快', 'sens', 0.5, 3, 0.05));
+  g2.appendChild(rowSeg('修饰键位置', '在触控板下方显示常用修饰键', 'modpos',
+    [{v:'off', t:'不显示'}, {v:'left', t:'左侧'}, {v:'right', t:'右侧'}, {v:'both', t:'两侧'}]));
+  g2.appendChild(rowSwitch('数字键盘', '把触控板区域换成数字小键盘', () => CFG.pad === 'numpad',
+    (v) => { CFG.pad = v ? 'numpad' : 'trackpad'; saveCfg(); }));
+  set.appendChild(g2);
+
+  const g3 = el('div', 'grp');
+  g3.appendChild(el('h3', null, '外观'));
+  g3.appendChild(rowSeg('主题', null, 'theme',
+    [{v:'dark', t:'深灰'}, {v:'black', t:'纯黑'}, {v:'light', t:'浅色'}]));
+  set.appendChild(g3);
+
+  const g4 = el('div', 'grp');
+  g4.appendChild(el('h3', null, '连接'));
+  g4.appendChild(rowSeg('写入方式', 'auto 跟随设备能力；no-response 更快，with-response 更可靠', 'write',
+    [{v:'auto', t:'自动'}, {v:'wnr', t:'no-resp'}, {v:'wr', t:'with-resp'}]));
+  const r = el('div', 'item');
+  const lb = el('div', 'lb');
+  lb.appendChild(el('span', null, '静默重连'));
+  lb.appendChild(el('small', null, '用 getDevices() 直接连上次授权的设备'));
+  const b = el('button', 'ghost', '立即重连');
+  b.onclick = () => reconnectKnown();
+  r.appendChild(lb); r.appendChild(b);
+  g4.appendChild(r);
+  const note = el('div', 'item');
+  const lb2 = el('div', 'lb');
+  lb2.appendChild(el('span', null, '连接方式'));
+  lb2.appendChild(el('small', null, 'H5 只能走 BLE GATT；经典蓝牙 HID 浏览器不开放，无法移植'));
+  note.appendChild(lb2);
+  g4.appendChild(note);
+  set.appendChild(g4);
+}
+
+function applyLayout(){
+  const fnRow = document.querySelector('.row.fnrow');
+  if (fnRow) fnRow.hidden = CFG.layout === 'compact';
+}
+function applyTouchArea(){
+  const kb = $('#kb');
+  const gap = CFG.touch === 'precise' ? '10px' : (CFG.touch === 'broad' ? '3px' : '6px');
+  kb.style.gap = CFG.touch === 'broad' ? '4px' : '6px';
+  for (const r of kb.querySelectorAll('.row')) r.style.gap = gap;
+}
+function applyTp(){
+  const numpad = $('#numpad'), pad = $('#pad'), btns = $('#tpbtns'), mods = $('#tpmods');
+  const isNum = CFG.pad === 'numpad';
+  numpad.hidden = !isNum;
+  pad.hidden = isNum;
+  btns.hidden = isNum || CFG.tpmode === 'clickpad';
+  btns.children[1].hidden = CFG.tpmode === 'two';
+  mods.hidden = CFG.modpos === 'off';
+  mods.style.justifyContent = CFG.modpos === 'left' ? 'flex-start'
+    : (CFG.modpos === 'right' ? 'flex-end' : 'space-between');
+}
+function applyAll(){
+  applyTheme(); applyLayout(); applyTouchArea(); applyTp();
+}
+
+/* ---------- 数字键盘 ---------- */
+const NUMPAD = [
+  {t:'7', c:DIGITS[7]}, {t:'8', c:DIGITS[8]}, {t:'9', c:DIGITS[9]},
+  {t:'4', c:DIGITS[4]}, {t:'5', c:DIGITS[5]}, {t:'6', c:DIGITS[6]},
+  {t:'1', c:DIGITS[1]}, {t:'2', c:DIGITS[2]}, {t:'3', c:DIGITS[3]},
+  {t:'.', c:K.DOT}, {t:'0', c:DIGITS[0]}, {t:'⌫', c:K.BKSP, cls:'acc'}
+];
+function buildNumpad(){
+  const box = $('#numpad');
+  box.innerHTML = '';
+  for (const n of NUMPAD){
+    const b = el('div', 'k' + (n.cls ? ' ' + n.cls : ''), n.t);
+    b.dataset.code = n.c;
+    box.appendChild(b);
+  }
+  box.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('.k');
+    if (!b) return;
+    e.preventDefault();
+    if (!connected){ toast('先点「连接」选设备'); return; }
+    b.classList.add('down');
+    clickSound(); haptic();
+    pressKey(Number(b.dataset.code));
+  }, { passive:false });
+  const up = () => {
+    for (const b of box.children) if (b.classList.contains('down')){
+      b.classList.remove('down');
+      releaseKey(Number(b.dataset.code));
+    }
+  };
+  box.addEventListener('pointerup', up);
+  box.addEventListener('pointercancel', up);
+}
+
+function showPanel(p){
+  $('#kb').hidden = p !== 'kb';
+  $('#tp').hidden = p !== 'tp';
+  document.querySelector('.media').hidden = p !== 'kb';
+  $('#diag').hidden = p !== 'diag';
+  $('#set').hidden = p !== 'set';
+  $('#btnMode').textContent = (p === 'tp') ? '键盘' : '触控板';
+  $('#btnDiag').setAttribute('aria-pressed', String(p === 'diag'));
+  $('#btnSet').setAttribute('aria-pressed', String(p === 'set'));
+}
+function setMode(mode){ showPanel(mode); }
 
 function bindUi(){
   $('#btnConn').onclick = async () => {
@@ -713,17 +993,9 @@ function bindUi(){
     await pick();
   };
   $('#btnScan').onclick = () => { cycleStrat(); };
-  $('#btnMode').onclick = () => setMode($('#kb').hidden ? 'kb' : 'tp');
-  $('#btnDiag').onclick = () => {
-    const d = $('#diag');
-    const willOpen = d.hidden;
-    d.hidden = !willOpen;
-    $('#kb').hidden = willOpen;
-    document.querySelector('.media').hidden = willOpen;
-    $('#tp').hidden = true;
-    $('#btnDiag').setAttribute('aria-pressed', String(willOpen));
-    if (!willOpen) setMode('kb');
-  };
+  $('#btnMode').onclick = () => showPanel($('#tp').hidden ? 'tp' : 'kb');
+  $('#btnSet').onclick = () => showPanel($('#set').hidden ? 'set' : 'kb');
+  $('#btnDiag').onclick = () => showPanel($('#diag').hidden ? 'diag' : 'kb');
   $('#btnFs').onclick = async () => {
     try{
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
@@ -806,8 +1078,8 @@ function bindUi(){
 
 /* ---------- boot ---------- */
 function boot(){
-  buildKeyboard(); buildTouchpad(); buildMedia(); bindUi();
-  setStat(); refreshKv(); fit(); syncScanBtn();
+  buildKeyboard(); buildTouchpad(); buildMedia(); buildNumpad(); buildSettings(); bindUi();
+  setStat(); refreshKv(); fit(); syncScanBtn(); applyAll();
 
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', () => setTimeout(fit, 250));
@@ -818,6 +1090,7 @@ function boot(){
 
   const q = new URLSearchParams(location.search);
   if (q.get('mode') === 'tp') setMode('tp');
+  if (q.get('mode') === 'set'){ showPanel('set'); }
   if (q.get('mode') === 'diag'){
     $('#diag').hidden = false;
     $('#kb').hidden = true;
