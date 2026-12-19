@@ -14,73 +14,81 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none !important}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  html,body{margin:0;height:100%;width:100%;background:#000;color:var(--fg);
     font:14px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;
-    overscroll-behavior:none;user-select:none;-webkit-user-select:none;touch-action:manipulation;
-    width:100%;overflow:hidden}
-  #app{display:flex;flex-direction:column;height:100dvh;width:100vw;max-width:100vw;overflow:hidden;
-    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-  header{display:flex;align-items:center;gap:5px;padding:7px 8px;min-width:0;width:100%;max-width:100%;overflow:hidden;background:var(--panel);border-bottom:1px solid #1f262f}
-  .pill{display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;background:#1c2128;
-    font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    overflow:hidden;position:fixed;inset:0;
+    user-select:none;-webkit-user-select:none;touch-action:manipulation}
+
+  /* 固定设计尺寸舞台（1180x520），用 transform 等比缩放并居中：
+     无论机型、浏览器 chrome、pinch 缩放，整屏内容都不会被裁切 */
+  #app{position:fixed;left:0;top:0;width:1180px;height:520px;background:var(--bg);
+    display:flex;flex-direction:column;transform-origin:0 0;overflow:hidden;border-radius:14px}
+
+  header{display:flex;align-items:center;gap:8px;padding:8px 10px;flex:0 0 46px;
+    background:var(--panel);border-bottom:1px solid #1f262f;overflow:hidden}
+  .pill{display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:#1c2128;
+    font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
     flex:1 1 auto;min-width:0}
-  .dot{width:8px;height:8px;border-radius:50%;background:#4b5563;flex:none}
+  .dot{width:9px;height:9px;border-radius:50%;background:#4b5563;flex:none}
   .dot.on{background:var(--ok);box-shadow:0 0 8px rgba(34,197,94,.6)}
-  .dot.err{background:var(--err)}
-  .spacer{flex:1}
-  button{font:inherit;font-size:13px;color:var(--fg);background:var(--key);border:0;border-radius:9px;
-    padding:7px 9px;cursor:pointer;white-space:nowrap;flex:none}
-  button:active{filter:brightness(1.25)}
+  .spacer{flex:1 1 auto}
+  button{font:inherit;font-size:14px;color:var(--fg);background:var(--key);border:0;border-radius:10px;
+    padding:9px 14px;cursor:pointer;white-space:nowrap;flex:none}
+  button:active{filter:brightness(1.3)}
   button.primary{background:var(--accent);color:#fff;font-weight:600}
   button.ghost{background:transparent;border:1px solid #2a323c;color:var(--dim)}
-  button[aria-pressed="true"]{background:var(--accent);color:#fff}
+  button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
   main{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
 
-  /* ---- keyboard ---- */
-  #kb{flex:1;display:flex;flex-direction:column;gap:4px;padding:6px;min-height:0;min-width:0;overflow:hidden}
-  .row{display:flex;gap:4px;flex:1;min-height:0;width:100%;max-width:100%;min-width:0;overflow:hidden}
-  .row.fnrow{flex:0 0 30px;overflow-x:auto;overflow-y:hidden;gap:4px;-webkit-overflow-scrolling:touch}
+  #err{display:none;align-items:center;gap:10px;padding:9px 12px;background:#2a1113;
+    border-bottom:1px solid #5b2a2a;color:#ffb4b4;font-size:13px;flex:0 0 auto}
+  #err.show{display:flex}
+  #err span{flex:1 1 auto;min-width:0}
+  #err button{background:#5b2a2a;color:#ffd9d9;padding:6px 12px;font-size:13px}
+
+  #kb{flex:1;display:flex;flex-direction:column;gap:6px;padding:8px;min-height:0;min-width:0;overflow:hidden}
+  .row{display:flex;gap:6px;flex:1;min-height:0;width:100%;min-width:0;overflow:hidden}
+  .row.fnrow{flex:0 0 38px;overflow-x:auto;overflow-y:hidden;gap:5px;-webkit-overflow-scrolling:touch}
   .key{flex:1 1 0;display:flex;align-items:center;justify-content:center;background:var(--key);
-    border-radius:8px;color:var(--fg);font-size:12px;letter-spacing:0;white-space:nowrap;
+    border-radius:10px;color:var(--fg);font-size:15px;white-space:nowrap;
     transition:background .06s;border:1px solid #232a33;min-width:0;overflow:hidden}
-  .row.fnrow .key{flex:0 0 42px;font-size:10px;color:var(--dim)}
-  .key.wide{flex:1.6}
-  .key.space{flex:6}
+  .row.fnrow .key{flex:0 0 52px;font-size:12px;color:var(--dim)}
   .key.down{background:#374151}
   .key.mod.on{background:var(--mod);color:#1a1200;border-color:#f59e0b}
   .key.acc{background:#2a1414;border-color:#5b2a2a;color:#ffb4b4}
 
-  /* ---- touchpad ---- */
-  #tp{flex:1;display:flex;flex-direction:column;gap:8px;padding:10px;min-height:0;min-width:0}
-  #pad{flex:1;border-radius:18px;background:radial-gradient(circle at 50% 35%,#1a2029,#11151a 70%);
+  #tp{flex:1;display:flex;flex-direction:column;gap:10px;padding:10px;min-height:0;min-width:0}
+  #pad{flex:1;border-radius:20px;background:radial-gradient(circle at 50% 35%,#1a2029,#11151a 70%);
     border:1px solid #232a33;position:relative;touch-action:none;overflow:hidden}
   #pad .hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-    color:#39424d;font-size:13px;text-align:center;padding:24px;pointer-events:none}
-  #pad .cursor{position:absolute;width:26px;height:26px;border-radius:50%;
-    background:rgba(59,130,246,.28);border:1px solid rgba(59,130,246,.7);
+    color:#39424d;font-size:15px;text-align:center;pointer-events:none;line-height:1.8}
+  #pad .cursor{position:absolute;width:34px;height:34px;border-radius:50%;
+    background:rgba(59,130,246,.25);border:1px solid rgba(59,130,246,.7);
     transform:translate(-50%,-50%);left:50%;top:50%;pointer-events:none;opacity:0;transition:opacity .15s}
-  .tpbtns{display:flex;gap:8px}
+  .tpbtns{display:flex;gap:8px;flex:0 0 56px}
   .tpbtns button{flex:1;padding:14px 0}
 
-  /* ---- diag ---- */
-  #diag{flex:1;overflow:auto;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
-  .kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin-bottom:14px}
+  #diag{flex:1;overflow:auto;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+  .kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin-bottom:8px}
   .kv div:nth-child(odd){color:var(--dim)}
   .kv div:nth-child(even){text-align:right;color:var(--fg)}
-  .sect{color:var(--dim);margin:18px 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
-  #log{white-space:pre-wrap;color:#9aa4b1;line-height:1.5;max-height:34vh;overflow:auto;
+  .sect{color:var(--dim);margin:12px 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+  #log{white-space:pre-wrap;color:#9aa4b1;line-height:1.5;max-height:150px;overflow:auto;
     background:#0e1216;border:1px solid #1c232c;border-radius:10px;padding:8px}
-  .bar{display:flex;gap:8px;margin-bottom:12px}
+  .bar{display:flex;gap:8px;margin-bottom:10px}
   .bar button{flex:1}
 
-  /* ---- media strip ---- */
-  .media{display:flex;gap:4px;padding:0 6px 6px;flex:0 0 auto}
-  .media button{flex:1;min-width:0;background:var(--key2);font-size:13px;padding:9px 0}
-  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);
-    background:#1c2128;border:1px solid #2a323c;color:var(--fg);padding:9px 14px;border-radius:999px;
-    font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:88vw;text-align:center;z-index:9}
+  .media{display:flex;gap:6px;padding:0 8px 8px;flex:0 0 52px}
+  .media button{flex:1;min-width:0;background:var(--key2);font-size:20px;padding:0}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
+    background:#1c2128;border:1px solid #2a323c;color:var(--fg);padding:10px 16px;border-radius:999px;
+    font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:88vw;text-align:center;z-index:9}
   .toast.show{opacity:1}
-  @media (display-mode:standalone){header{padding-top:10px}}
+
+  #rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(8,10,13,.94);color:#c8d0da;font-size:17px;text-align:center;padding:30px;z-index:20;line-height:1.8}
+  #rotate.show{display:flex}
 </style>
 </head>
 <body>
@@ -89,26 +97,28 @@
     <button id="btnConn" class="primary">连接</button>
     <div class="pill"><span class="dot" id="dot"></span><span id="stat">未连接</span></div>
     <div class="spacer"></div>
-    <button id="btnMode" class="ghost">键盘</button>
+    <button id="btnMode" class="ghost">触控板</button>
     <button id="btnDiag" class="ghost">诊断</button>
     <button id="btnFs" class="ghost">全屏</button>
   </header>
+
+  <div id="err"><span id="errMsg"></span><button id="errAct" hidden></button><button id="errClose">×</button></div>
 
   <main>
     <section id="kb"></section>
 
     <section class="media">
-      <button data-cc="0xB6">⏮</button>
-      <button data-cc="0xCD">⏯</button>
-      <button data-cc="0xB5">⏭</button>
-      <button data-cc="0xEA">🔉</button>
-      <button data-cc="0xE9">🔊</button>
-      <button data-cc="0xE2">🔇</button>
+      <button data-cc="B6">⏮</button>
+      <button data-cc="CD">⏯</button>
+      <button data-cc="B5">⏭</button>
+      <button data-cc="EA">🔉</button>
+      <button data-cc="E9">🔊</button>
+      <button data-cc="E2">🔇</button>
     </section>
 
     <section id="tp" hidden>
       <div id="pad">
-        <div class="hint">单指滑动＝鼠标<br>双指上下＝滚轮<br>轻点＝左键 · 长按＝右键</div>
+        <div class="hint">单指滑动＝鼠标　双指上下＝滚轮<br>轻点＝左键　长按＝右键</div>
         <div class="cursor" id="cursor"></div>
       </div>
       <div class="tpbtns">
@@ -130,6 +140,8 @@
     </section>
   </main>
 </div>
+
+<div id="rotate">请把手机横过来<br>键盘布局按横屏设计</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -137,14 +149,14 @@
 'use strict';
 
 const SVC = 0xffe0, CHR = 0xffe1;
+const DESIGN_W = 1180, DESIGN_H = 520;
 
-/* ---------- keys: HID usage ids ---------- */
 const K = {
   ESC:0x29, F1:0x3A, F2:0x3B, F3:0x3C, F4:0x3D, F5:0x3E, F6:0x3F, F7:0x40,
   F8:0x41, F9:0x42, F10:0x43, F11:0x44, F12:0x45,
   GRAVE:0x35, MINUS:0x2D, EQ:0x2E, BKSP:0x2A, TAB:0x2B, LBR:0x2F, RBR:0x30,
   BSL:0x31, CAPS:0x39, SEMI:0x33, QUOT:0x34, ENTER:0x28, COMMA:0x36,
-  DOT:0x37, SLASH:0x38, SPACE:0x2C, INS:0x49, HOME:0x4A, PGUP:0x4B,
+  DOT:0x37, SLASH:0x38, SPACE:0x2C, HOME:0x4A, PGUP:0x4B,
   DEL:0x4C, END:0x4D, PGDN:0x4E, RIGHT:0x4F, LEFT:0x50, DOWN:0x51, UP:0x52
 };
 const DIGITS = {1:0x1E,2:0x1F,3:0x20,4:0x21,5:0x22,6:0x23,7:0x24,8:0x25,9:0x26,0:0x27};
@@ -153,13 +165,12 @@ const LETTERS = {q:0x14,w:0x1A,e:0x08,r:0x15,t:0x17,y:0x1C,u:0x18,i:0x0C,o:0x12,
   z:0x1D,x:0x1B,c:0x06,v:0x19,b:0x05,n:0x11,m:0x10};
 const MOD = {ctrl:0x01, shift:0x02, alt:0x04, gui:0x08};
 
-/* ---------- layout ---------- */
 const ROWS = [
-  ['__f'],                                                              // F row (scroll)
+  ['__f'],
   [{t:'`',c:K.GRAVE},{t:'1',c:DIGITS[1]},{t:'2',c:DIGITS[2]},{t:'3',c:DIGITS[3]},
    {t:'4',c:DIGITS[4]},{t:'5',c:DIGITS[5]},{t:'6',c:DIGITS[6]},{t:'7',c:DIGITS[7]},
    {t:'8',c:DIGITS[8]},{t:'9',c:DIGITS[9]},{t:'0',c:DIGITS[0]},{t:'-',c:K.MINUS},
-   {t:'=',c:K.EQ},{t:'⌫',c:K.BKSP,w:1.5}],
+   {t:'=',c:K.EQ},{t:'⌫',c:K.BKSP,w:1.4}],
   [{t:'Tab',c:K.TAB,w:1.3},{t:'q',c:LETTERS.q},{t:'w',c:LETTERS.w},{t:'e',c:LETTERS.e},
    {t:'r',c:LETTERS.r},{t:'t',c:LETTERS.t},{t:'y',c:LETTERS.y},{t:'u',c:LETTERS.u},
    {t:'i',c:LETTERS.i},{t:'o',c:LETTERS.o},{t:'p',c:LETTERS.p},{t:'[',c:K.LBR},
@@ -167,57 +178,103 @@ const ROWS = [
   [{t:'Caps',c:K.CAPS,w:1.5},{t:'a',c:LETTERS.a},{t:'s',c:LETTERS.s},{t:'d',c:LETTERS.d},
    {t:'f',c:LETTERS.f},{t:'g',c:LETTERS.g},{t:'h',c:LETTERS.h},{t:'j',c:LETTERS.j},
    {t:'k',c:LETTERS.k},{t:'l',c:LETTERS.l},{t:';',c:K.SEMI},{t:"'",c:K.QUOT},
-   {t:'Enter',c:K.ENTER,w:1.6,cls:'acc'}],
-  [{t:'Shift',m:'shift',w:1.5},{t:'z',c:LETTERS.z},{t:'x',c:LETTERS.x},{t:'c',c:LETTERS.c},
+   {t:'Enter',c:K.ENTER,w:1.7,cls:'acc'}],
+  [{t:'Shift',m:'shift',w:1.7},{t:'z',c:LETTERS.z},{t:'x',c:LETTERS.x},{t:'c',c:LETTERS.c},
    {t:'v',c:LETTERS.v},{t:'b',c:LETTERS.b},{t:'n',c:LETTERS.n},{t:'m',c:LETTERS.m},
-   {t:',',c:K.COMMA},{t:'.',c:K.DOT},{t:'/',c:K.SLASH},{t:'Shift',m:'shift',w:1.5},
+   {t:',',c:K.COMMA},{t:'.',c:K.DOT},{t:'/',c:K.SLASH},{t:'Shift',m:'shift',w:1.7},
    {t:'↑',c:K.UP,cls:'acc'}],
-  [{t:'Ctrl',m:'ctrl',w:1.3},{t:'Win',m:'gui'},{t:'Alt',m:'alt',w:1.1},
-   {t:'',c:K.SPACE,cls:'space'},{t:'Alt',m:'alt',w:1.1},{t:'Ctrl',m:'ctrl',w:1.3},
+  [{t:'Ctrl',m:'ctrl',w:1.4},{t:'Win',m:'gui'},{t:'Alt',m:'alt',w:1.1},
+   {t:'',c:K.SPACE,cls:'space',w:5.2},{t:'Alt',m:'alt',w:1.1},{t:'Ctrl',m:'ctrl',w:1.4},
    {t:'←',c:K.LEFT,cls:'acc'},{t:'↓',c:K.DOWN,cls:'acc'},{t:'→',c:K.RIGHT,cls:'acc'}]
 ];
 const FKEYS = ['Esc','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','Del','Home','End','PgUp','PgDn'];
 
-/* ---------- state ---------- */
 let dev = null, chr = null, connected = false, canWNR = false;
-const pressed = new Map();      // pointerId -> key element (physical pressed)
-const heldKeys = new Set();     // HID codes currently in report
-let modMask = 0;                // sticky modifiers bitmask
-const modEls = new Map();       // 'shift' -> element(s)
+const pressed = new Map();
+const heldKeys = new Set();
+let modMask = 0;
+const modEls = new Map();
 const stats = { writes:0, errors:0, blocks:[], gaps:[], last:0 };
 let chain = Promise.resolve();
 
-/* ---------- dom ---------- */
 const $ = s => document.querySelector(s);
 const dotEl = $('#dot'), statEl = $('#stat'), logEl = $('#log'), kvEl = $('#kv');
 
 function log(msg){
   const t = new Date().toLocaleTimeString('zh-CN',{hour12:false});
-  logEl.textContent = `[${t}] ${msg}\n` + logEl.textContent;
+  logEl.textContent = '[' + t + '] ' + msg + '\n' + logEl.textContent;
   if (logEl.textContent.length > 20000) logEl.textContent = logEl.textContent.slice(0,20000);
 }
 let toastTimer = 0;
 function toast(msg){
   const el = $('#toast'); el.textContent = msg; el.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(()=>el.classList.remove('show'), 1800);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+let errAction = null;
+function showErr(msg, actionLabel, action){
+  $('#errMsg').textContent = msg;
+  const btn = $('#errAct');
+  if (actionLabel){ btn.hidden = false; btn.textContent = actionLabel; errAction = action; }
+  else { btn.hidden = true; errAction = null; }
+  $('#err').classList.add('show');
+  log('错误: ' + msg);
+}
+function hideErr(){ $('#err').classList.remove('show'); }
+
+/* ---------- 舞台等比缩放 ---------- */
+function fit(){
+  const vv = window.visualViewport;
+  const vw = vv ? vv.width : window.innerWidth;
+  const vh = vv ? vv.height : window.innerHeight;
+  const ox = vv ? vv.offsetLeft : 0;
+  const oy = vv ? vv.offsetTop : 0;
+  const s = Math.min(vw / DESIGN_W, vh / DESIGN_H);
+  const tx = ox + (vw - DESIGN_W * s) / 2;
+  const ty = oy + (vh - DESIGN_H * s) / 2;
+  $('#app').style.transform =
+    'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + s.toFixed(4) + ')';
+  $('#rotate').classList.toggle('show', vw < vh * 0.85);
 }
 
-/* ---------- ble ---------- */
+/* ---------- BLE ---------- */
 function setStat(){
   dotEl.className = 'dot' + (connected ? ' on' : '');
-  statEl.textContent = connected ? (dev && dev.name ? dev.name : '已连接') : '未连接';
+  statEl.textContent = connected ? ((dev && dev.name) ? dev.name : '已连接') : '未连接';
   $('#btnConn').textContent = connected ? '断开' : '连接';
 }
 
-async function pickDevice(){
-  if (!navigator.bluetooth){ toast('此浏览器不支持 Web Bluetooth'); return; }
+function requestDevice(kind){
+  const opts = (kind === 'all')
+    ? { acceptAllDevices:true, optionalServices:[SVC] }
+    : { filters:[{ services:[SVC] }], optionalServices:[SVC] };
+  return navigator.bluetooth.requestDevice(opts);
+}
+
+async function pick(kind){
+  kind = kind || 'filtered';
+  if (!navigator.bluetooth){
+    showErr('这个浏览器没有 Web Bluetooth。iOS 请用 Bluefy / WebBLE 打开本页。');
+    return;
+  }
   try{
-    dev = await navigator.bluetooth.requestDevice({
-      filters:[{ services:[SVC] }], optionalServices:[SVC]
-    });
-    log('选择设备 ' + (dev.name || dev.id));
+    log('打开设备选择器（' + (kind === 'all' ? '全部设备' : '按 0xFFE0 过滤') + '）');
+    dev = await requestDevice(kind);
+    log('已选设备: ' + (dev.name || '(无名称)') + ' / ' + dev.id);
+    hideErr();
     await attach();
-  }catch(e){ log('选择取消/失败: ' + e.message); }
+  }catch(e){
+    const n = (e && e.name) ? e.name : 'Error';
+    if (n === 'NotFoundError'){
+      showErr('没找到广播 0xFFE0 的设备（也可能你取消了选择）。点右边「全部设备」，在里面找 XP_ 开头的。',
+              '全部设备', () => pick('all'));
+    } else if (n === 'SecurityError'){
+      showErr('蓝牙权限被拒或非安全上下文。请用 https://whyxp.xyz:8000 打开，并在弹窗里允许蓝牙。');
+    } else if (n === 'NotSupportedError'){
+      showErr('该浏览器不支持蓝牙扫描，换 Bluefy / Chrome 试试。');
+    } else {
+      showErr('选择设备失败：' + n + ' ' + (e.message || ''));
+    }
+  }
 }
 
 async function attach(){
@@ -225,33 +282,51 @@ async function attach(){
   dev.removeEventListener('gattserverdisconnected', onDisconnected);
   dev.addEventListener('gattserverdisconnected', onDisconnected);
   const t0 = performance.now();
-  const server = await dev.gatt.connect();
-  const svc = await server.getPrimaryService(SVC);
+  log('gatt.connect() …');
+  let server;
+  try{
+    server = await dev.gatt.connect();
+  }catch(e){
+    showErr('连不上这个设备：' + e.name + '。确认 dongle 没被电脑/原生 App 占着，并靠近点再试。');
+    throw e;
+  }
+  log('GATT 已连接，找服务…');
+  let svc;
+  try{
+    svc = await server.getPrimaryService(SVC);
+  }catch(e){
+    let names = [];
+    try{ names = (await server.getPrimaryServices()).map(s => s.uuid); }catch(_){}
+    log('没有 0xFFE0，现有服务: ' + names.join(', '));
+    showErr('这个设备没有 0xFFE0 服务，不是键盘接收器。');
+    throw e;
+  }
   chr = await svc.getCharacteristic(CHR);
   canWNR = !!(chr.properties && chr.properties.writeWithoutResponse);
-  connected = true; setStat();
-  log(`已连接，特征 ${canWNR ? 'no-response' : 'with-response'}，耗时 ${(performance.now()-t0).toFixed(0)}ms`);
-  refreshKv();
+  connected = true;
+  setStat(); hideErr(); refreshKv();
+  log('就绪（' + (canWNR ? 'no-response' : 'with-response') + '），' + (performance.now() - t0).toFixed(0) + 'ms');
+  toast('已连接 ' + ((dev.name) || ''));
 }
 
 function onDisconnected(){
-  connected = false; chr = null; setStat(); refreshKv();
-  log('连接已断开');
+  connected = false; chr = null; setStat(); refreshKv(); log('连接已断开');
 }
 
 async function reconnectKnown(){
   if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return;
   try{
     const list = await navigator.bluetooth.getDevices();
-    const hit = list.find(d => d.name && /^XP_/i.test(d.name)) || list[0];
+    log('已授权设备 ' + list.length + ' 个');
+    const hit = list.find(d => d.name && /^XP_/i.test(d.name));
     if (!hit) return;
     dev = hit;
-    log('发现已授权设备 ' + (hit.name || hit.id) + '，尝试重连');
+    log('尝试静默重连 ' + hit.name);
     await attach();
-  }catch(e){ log('重连失败: ' + e.message); }
+  }catch(e){ log('静默重连失败: ' + e.message); }
 }
 
-/* ---------- write ---------- */
+/* ---------- 写帧 ---------- */
 function writeFrame(bytes){
   const buf = Uint8Array.from(bytes);
   chain = chain.then(async () => {
@@ -270,13 +345,13 @@ function writeFrame(bytes){
     }catch(e){
       stats.errors++;
       log('写入失败: ' + e.name + ' ' + e.message);
-      if (/disconnect|not connected|GATT Server is disconnected/i.test(e.message)) onDisconnected();
+      if (/disconnect/i.test(e.message)) onDisconnected();
     }
   });
   return chain;
 }
 
-/* ---------- keyboard ---------- */
+/* ---------- 键盘 ---------- */
 function keyboardReport(){
   const r = new Uint8Array(8);
   r[0] = modMask & 0xff;
@@ -285,26 +360,22 @@ function keyboardReport(){
   return r;
 }
 function flushKeyboard(){ writeFrame(keyboardReport()); }
-
 function pressKey(code){
   if (heldKeys.size >= 6) return;
-  heldKeys.add(code);
-  flushKeyboard();
+  heldKeys.add(code); flushKeyboard();
 }
 function releaseKey(code){
-  heldKeys.delete(code);
-  flushKeyboard();
-  if (modMask){ modMask = 0; paintMods(); }      // 修饰键一次性：按完立刻清
+  heldKeys.delete(code); flushKeyboard();
+  if (modMask){ modMask = 0; paintMods(); flushKeyboard(); }
 }
-
-function toggleMod(name){
-  const bit = MOD[name];
-  modMask ^= bit;
-  paintMods(); flushKeyboard();
-}
+function toggleMod(name){ modMask ^= MOD[name]; paintMods(); flushKeyboard(); }
 function paintMods(){
-  for (const [name, els] of modEls) for (const el of els)
-    el.classList.toggle('on', !!(modMask & MOD[name]));
+  modEls.forEach((els) => {
+    els.forEach(el => {
+      const bit = MOD[el.dataset.mod];
+      el.classList.toggle('on', !!(modMask & bit));
+    });
+  });
 }
 
 function buildKeyboard(){
@@ -318,11 +389,11 @@ function buildKeyboard(){
         const b = document.createElement('div');
         b.className = 'key';
         b.textContent = name;
-        b.dataset.code = name === 'Esc' ? K.ESC : K[name];
-        b.dataset.fn = '1';
+        b.dataset.code = (name === 'Esc') ? K.ESC : K[name];
         div.appendChild(b);
       }
-      kb.appendChild(div); continue;
+      kb.appendChild(div);
+      continue;
     }
     div.className = 'row';
     for (const k of row){
@@ -342,50 +413,44 @@ function buildKeyboard(){
     kb.appendChild(div);
   }
 
-  // pointer handling：按下即发送，抬起即松开
-  kb.addEventListener('pointerdown', e => {
-    const el = e.target.closest('.key'); if (!el) return;
+  kb.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.key');
+    if (!el) return;
     e.preventDefault();
-    if (!connected){ toast('先连接设备'); return; }
-    if (el.dataset.mod){ toggleMod(el.dataset.mod); el.classList.add('down'); return; }
-    const code = Number(el.dataset.code);
-    pressed.set(e.pointerId, el);
+    if (!connected){ toast('先点「连接」选设备'); return; }
     el.classList.add('down');
-    if (el.dataset.fn) pressKey(code);   // F 行：点一下发一次，抬起清
-    else pressKey(code);
+    pressed.set(e.pointerId, el);
+    if (el.dataset.mod){ toggleMod(el.dataset.mod); return; }
+    pressKey(Number(el.dataset.code));
   }, { passive:false });
 
-  const up = e => {
+  const up = (e) => {
     const el = pressed.get(e.pointerId);
-    if (el){
-      pressed.delete(e.pointerId);
-      el.classList.remove('down');
-      if (!el.dataset.fn) releaseKey(Number(el.dataset.code));
-      else { heldKeys.delete(Number(el.dataset.code)); flushKeyboard(); }
-    }
-    for (const n of modEls.keys())
-      for (const m of modEls.get(n)) if (m.classList.contains('down')) m.classList.remove('down');
+    if (!el) return;
+    pressed.delete(e.pointerId);
+    el.classList.remove('down');
+    if (el.dataset.mod) return;
+    releaseKey(Number(el.dataset.code));
   };
   kb.addEventListener('pointerup', up);
   kb.addEventListener('pointercancel', up);
-  kb.addEventListener('pointerleave', up);
   paintMods();
 }
 
-/* ---------- touchpad ---------- */
+/* ---------- 触控板 ---------- */
 const MOUSE = { left:1, right:2, middle:4 };
 const pointers = new Map();
 let accX = 0, accY = 0, wheelAcc = 0, dragging = false, twoFinger = false;
-let lastPt = null, downAt = 0, moved = 0, longTimer = 0, rafId = 0, buttons = 0;
+let lastPt = null, downAt = 0, moved = 0, longTimer = 0, rafId = 0;
+const buttons = 0;
 
 function padLoop(){
   rafId = 0;
   if (!connected) return;
-  let dx = accX, dy = accY;
-  accX = accY = 0;
-  if (dx || dy){
-    dx = Math.max(-127, Math.min(127, Math.round(dx)));
-    dy = Math.max(-127, Math.min(127, Math.round(dy)));
+  if (accX || accY){
+    const dx = Math.max(-127, Math.min(127, Math.round(accX)));
+    const dy = Math.max(-127, Math.min(127, Math.round(accY)));
+    accX = accY = 0;
     writeFrame([buttons, dx & 0xff, dy & 0xff, 0]);
   }
   if (wheelAcc){
@@ -401,129 +466,127 @@ function buildTouchpad(){
   const pad = $('#pad'), cursor = $('#cursor');
   const SENS = 1.35;
 
-  pad.addEventListener('pointerdown', e => {
-    pad.setPointerCapture(e.pointerId);
+  pad.addEventListener('pointerdown', (e) => {
+    try{ pad.setPointerCapture(e.pointerId); }catch(_){}
     pointers.set(e.pointerId, { x:e.clientX, y:e.clientY });
-    if (!connected){ toast('先连接设备'); return; }
+    if (!connected){ toast('先点「连接」选设备'); return; }
     if (pointers.size === 1){
       dragging = true; moved = 0; downAt = performance.now();
       lastPt = { x:e.clientX, y:e.clientY };
       cursor.style.opacity = '1';
-      cursor.style.left = '50%'; cursor.style.top = '50%';
       longTimer = setTimeout(() => {
         if (dragging && moved < 8){
           writeFrame([MOUSE.right, 0, 0, 0]);
           setTimeout(() => writeFrame([0, 0, 0, 0]), 40);
-          dragging = false; toast('右键');
+          dragging = false;
+          toast('右键');
         }
       }, 550);
-    } else if (pointers.size === 2){
-      clearTimeout(longTimer); dragging = false; twoFinger = true;
+    } else {
+      clearTimeout(longTimer);
+      dragging = false; twoFinger = true;
       const pts = [...pointers.values()];
-      lastPt = { x:(pts[0].x+pts[1].x)/2, y:(pts[0].y+pts[1].y)/2 };
+      lastPt = { x:0, y:(pts[0].y + pts[1].y) / 2 };
+      cursor.style.opacity = '0';
     }
-  });
+  }, { passive:true });
 
-  pad.addEventListener('pointermove', e => {
-    const p = pointers.get(e.pointerId); if (!p) return;
+  pad.addEventListener('pointermove', (e) => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
     p.x = e.clientX; p.y = e.clientY;
     if (twoFinger && pointers.size >= 2){
       const pts = [...pointers.values()];
       const cy = (pts[0].y + pts[1].y) / 2;
-      const dy = cy - (lastPt ? lastPt.y : cy);
+      wheelAcc -= (cy - lastPt.y) / 12;
       lastPt = { x:0, y:cy };
-      wheelAcc -= dy / 12;
       schedulePad();
       return;
     }
-    if (!dragging) return;
+    if (!dragging || !lastPt) return;
     const dx = e.clientX - lastPt.x, dy = e.clientY - lastPt.y;
     lastPt = { x:e.clientX, y:e.clientY };
     moved += Math.abs(dx) + Math.abs(dy);
     accX += dx * SENS; accY += dy * SENS;
     schedulePad();
-  });
+  }, { passive:true });
 
-  const end = e => {
+  const end = (e) => {
     pointers.delete(e.pointerId);
     clearTimeout(longTimer);
     if (pointers.size === 0){
-      const wasTap = dragging && moved < 8 && performance.now() - downAt < 550;
+      const wasTap = dragging && moved < 8 && (performance.now() - downAt) < 550;
       dragging = false; twoFinger = false;
       cursor.style.opacity = '0';
       if (wasTap && connected){
         writeFrame([MOUSE.left, 0, 0, 0]);
         setTimeout(() => writeFrame([0, 0, 0, 0]), 40);
       }
-    }
-    if (pointers.size === 1){
+    } else if (pointers.size === 1){
       const p = [...pointers.values()][0];
       lastPt = { x:p.x, y:p.y };
+      twoFinger = false;
     }
   };
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
 
-  for (const b of document.querySelectorAll('[data-mb]')){
-    b.addEventListener('pointerdown', e => {
+  document.querySelectorAll('[data-mb]').forEach(b => {
+    b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       if (!connected) return;
-      const mask = Number(b.dataset.mb);
-      writeFrame([mask, 0, 0, 0]);
+      writeFrame([Number(b.dataset.mb), 0, 0, 0]);
       setTimeout(() => writeFrame([0, 0, 0, 0]), 60);
     });
-  }
+  });
 }
 
-/* ---------- media ---------- */
+/* ---------- 媒体键 ---------- */
 function buildMedia(){
-  for (const b of document.querySelectorAll('[data-cc]')){
-    b.addEventListener('pointerdown', e => {
+  document.querySelectorAll('[data-cc]').forEach(b => {
+    b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (!connected){ toast('先连接设备'); return; }
+      if (!connected){ toast('先点「连接」选设备'); return; }
       const code = parseInt(b.dataset.cc, 16);
-      writeFrame([code & 0xff, (code >> 8) & 0xff]);
+      writeFrame([code & 0xff, 0]);
       setTimeout(() => writeFrame([0, 0]), 60);
     });
-  }
+  });
 }
 
-/* ---------- stats ---------- */
+/* ---------- 统计 ---------- */
 function quantile(arr, q){
   if (!arr.length) return 0;
-  const a = [...arr].sort((x,y)=>x-y);
-  return a[Math.min(a.length-1, Math.floor(a.length * q))];
+  const a = arr.slice().sort((x, y) => x - y);
+  return a[Math.min(a.length - 1, Math.floor(a.length * q))];
 }
 function refreshKv(){
   const b = stats.blocks, g = stats.gaps;
-  kvEl.innerHTML = `
-    <div>连接状态</div><div>${connected ? '已连接' : '未连接'}</div>
-    <div>设备名</div><div>${dev ? (dev.name || '(无)') : '-'}</div>
-    <div>设备 id</div><div style="word-break:break-all">${dev ? dev.id : '-'}</div>
-    <div>写模式</div><div>${connected ? (canWNR ? 'no-response' : 'with-response') : '-'}</div>
-    <div>写次数</div><div>${stats.writes}</div>
-    <div>错误数</div><div style="color:${stats.errors?'#ef4444':'inherit'}">${stats.errors}</div>
-    <div>blockMs p50</div><div>${quantile(b,.5).toFixed(1)}</div>
-    <div>blockMs p95</div><div>${quantile(b,.95).toFixed(1)}</div>
-    <div>blockMs max</div><div>${Math.max(0,...b).toFixed(1)}</div>
-    <div>间隔 p50</div><div>${quantile(g,.5).toFixed(1)}</div>
-    <div>间隔 p95</div><div>${quantile(g,.95).toFixed(1)}</div>
-    <div>帧率估算</div><div>${g.length ? (1000/Math.max(1,quantile(g,.5))).toFixed(0)+' fps' : '-'}</div>
-  `;
+  kvEl.innerHTML =
+    '<div>连接状态</div><div>' + (connected ? '已连接' : '未连接') + '</div>' +
+    '<div>设备名</div><div>' + (dev ? (dev.name || '(无)') : '-') + '</div>' +
+    '<div>设备 id</div><div style="word-break:break-all">' + (dev ? dev.id : '-') + '</div>' +
+    '<div>写模式</div><div>' + (connected ? (canWNR ? 'no-response' : 'with-response') : '-') + '</div>' +
+    '<div>写次数</div><div>' + stats.writes + '</div>' +
+    '<div>错误数</div><div style="color:' + (stats.errors ? '#ef4444' : 'inherit') + '">' + stats.errors + '</div>' +
+    '<div>blockMs p50</div><div>' + quantile(b, .5).toFixed(1) + '</div>' +
+    '<div>blockMs p95</div><div>' + quantile(b, .95).toFixed(1) + '</div>' +
+    '<div>blockMs max</div><div>' + (b.length ? Math.max.apply(null, b).toFixed(1) : '-') + '</div>' +
+    '<div>间隔 p50</div><div>' + quantile(g, .5).toFixed(1) + '</div>' +
+    '<div>间隔 p95</div><div>' + quantile(g, .95).toFixed(1) + '</div>' +
+    '<div>帧率估算</div><div>' + (g.length ? (1000 / Math.max(1, quantile(g, .5))).toFixed(0) + ' fps' : '-') + '</div>';
 }
 
-/* ---------- stress ---------- */
-async function stress(n = 60){
+async function stress(n){
   if (!connected){ toast('先连接设备'); return; }
-  log(`压测开始：${n} 帧真实写入`);
+  log('压测开始：' + n + ' 帧');
   const t0 = performance.now();
   for (let i = 0; i < n; i++) writeFrame([0, 0, 0, 0]);
   await chain;
   const dt = performance.now() - t0;
-  log(`压测完成：${dt.toFixed(0)}ms，平均 ${(dt/n).toFixed(1)}ms/帧`);
+  log('压测完成：' + dt.toFixed(0) + 'ms，平均 ' + (dt / n).toFixed(1) + 'ms/帧');
   refreshKv();
 }
-
 function releaseAll(){
   heldKeys.clear(); modMask = 0; paintMods();
   writeFrame([0,0,0,0,0,0,0,0]);
@@ -532,30 +595,33 @@ function releaseAll(){
   toast('已释放全部');
 }
 
-/* ---------- ui ---------- */
+/* ---------- UI ---------- */
 function setMode(mode){
-  const kb = $('#kb'), tp = $('#tp');
-  kb.hidden = mode !== 'kb';
-  tp.hidden = mode !== 'tp';
-  $('.media').hidden = mode !== 'kb';
-  $('#btnMode').textContent = mode === 'kb' ? '键盘' : '触控板';
+  $('#kb').hidden = mode !== 'kb';
+  $('#tp').hidden = mode !== 'tp';
+  document.querySelector('.media').hidden = mode !== 'kb';
+  $('#btnMode').textContent = (mode === 'kb') ? '触控板' : '键盘';
 }
 
 function bindUi(){
   $('#btnConn').onclick = async () => {
-    if (connected){ try{ await dev.gatt.disconnect(); }catch(_){} onDisconnected(); return; }
-    await pickDevice();
+    if (connected){
+      try{ await dev.gatt.disconnect(); }catch(_){}
+      onDisconnected();
+      return;
+    }
+    await pick('filtered');
   };
   $('#btnMode').onclick = () => setMode($('#kb').hidden ? 'kb' : 'tp');
   $('#btnDiag').onclick = () => {
     const d = $('#diag');
-    const open = d.hidden;
-    d.hidden = !open;
-    $('#kb').hidden = open;
-    $('.media').hidden = open;
+    const willOpen = d.hidden;
+    d.hidden = !willOpen;
+    $('#kb').hidden = willOpen;
+    document.querySelector('.media').hidden = willOpen;
     $('#tp').hidden = true;
-    if (!open) setMode('kb');
-    $('#btnDiag').setAttribute('aria-pressed', String(open));
+    $('#btnDiag').setAttribute('aria-pressed', String(willOpen));
+    if (!willOpen) setMode('kb');
   };
   $('#btnFs').onclick = async () => {
     try{
@@ -564,16 +630,22 @@ function bindUi(){
       if (screen.orientation && screen.orientation.lock){
         try{ await screen.orientation.lock('landscape'); }catch(_){}
       }
+      setTimeout(fit, 300);
     }catch(e){ toast('全屏不可用'); }
   };
+  $('#errAct').onclick = () => { if (errAction) errAction(); };
+  $('#errClose').onclick = hideErr;
   $('#btnStress').onclick = () => stress(60);
   $('#btnRelease').onclick = releaseAll;
-  $('#btnClear').onclick = () => { logEl.textContent=''; stats.blocks=[]; stats.gaps=[]; stats.writes=0; stats.errors=0; refreshKv(); };
+  $('#btnClear').onclick = () => {
+    logEl.textContent = '';
+    stats.blocks = []; stats.gaps = []; stats.writes = 0; stats.errors = 0; stats.last = 0;
+    refreshKv();
+  };
 
-  // 物理键盘（桌面上调试用）
   const KEYMAP = {};
-  for (const [c,code] of Object.entries(LETTERS)) KEYMAP['Key'+c.toUpperCase()] = code;
-  for (const [d,code] of Object.entries(DIGITS)) KEYMAP['Digit'+d] = code;
+  Object.keys(LETTERS).forEach(c => { KEYMAP['Key' + c.toUpperCase()] = LETTERS[c]; });
+  Object.keys(DIGITS).forEach(d => { KEYMAP['Digit' + d] = DIGITS[d]; });
   Object.assign(KEYMAP, {
     Escape:K.ESC, Backspace:K.BKSP, Tab:K.TAB, Enter:K.ENTER, Space:K.SPACE,
     Minus:K.MINUS, Equal:K.EQ, BracketLeft:K.LBR, BracketRight:K.RBR, Backslash:K.BSL,
@@ -581,20 +653,19 @@ function bindUi(){
     ArrowUp:K.UP, ArrowDown:K.DOWN, ArrowLeft:K.LEFT, ArrowRight:K.RIGHT,
     Backquote:K.GRAVE, Home:K.HOME, End:K.END, PageUp:K.PGUP, PageDown:K.PGDN, Delete:K.DEL
   });
-  window.addEventListener('keydown', e => {
-    if (!connected) return;
-    if (e.repeat) return;
+  window.addEventListener('keydown', (e) => {
+    if (!connected || e.repeat) return;
+    const code = KEYMAP[e.code];
+    if (!code) return;
+    e.preventDefault();
     modMask = 0;
     if (e.ctrlKey) modMask |= MOD.ctrl;
     if (e.shiftKey) modMask |= MOD.shift;
     if (e.altKey) modMask |= MOD.alt;
     if (e.metaKey) modMask |= MOD.gui;
-    const code = KEYMAP[e.code];
-    if (!code) return;
-    e.preventDefault();
     heldKeys.add(code); flushKeyboard();
   });
-  window.addEventListener('keyup', e => {
+  window.addEventListener('keyup', (e) => {
     if (!connected) return;
     const code = KEYMAP[e.code];
     if (!code) return;
@@ -604,32 +675,43 @@ function bindUi(){
 
 /* ---------- boot ---------- */
 function boot(){
-  buildKeyboard(); buildTouchpad(); buildMedia(); bindUi(); setStat(); refreshKv();
+  buildKeyboard(); buildTouchpad(); buildMedia(); bindUi();
+  setStat(); refreshKv(); fit();
+
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', () => setTimeout(fit, 250));
+  if (window.visualViewport){
+    visualViewport.addEventListener('resize', fit);
+    visualViewport.addEventListener('scroll', fit);
+  }
+
   const q = new URLSearchParams(location.search);
   if (q.get('mode') === 'tp') setMode('tp');
-  if (q.get('mode') === 'diag'){ $('#diag').hidden = false; $('#btnDiag').setAttribute('aria-pressed','true'); }
-  setInterval(refreshKv, 600);
+  if (q.get('mode') === 'diag'){
+    $('#diag').hidden = false;
+    $('#kb').hidden = true;
+    document.querySelector('.media').hidden = true;
+    $('#btnDiag').setAttribute('aria-pressed', 'true');
+  }
+
   if (!navigator.bluetooth){
-    log('当前浏览器没有 navigator.bluetooth。iOS 请用 Bluefy / WebBLE 打开本页，Android 用 Chrome。');
-    toast('此浏览器不支持 Web Bluetooth');
+    showErr('当前浏览器没有 Web Bluetooth。iOS 请用 Bluefy / WebBLE 打开；Android 用 Chrome。');
   } else {
-    log('Web Bluetooth 可用，等待连接');
+    log('Web Bluetooth 可用');
     reconnectKnown();
   }
-  window.addEventListener('beforeunload', () => { try{ writeFrame([0,0,0,0,0,0,0,0]); }catch(_){} });
+
+  if (location.search.indexOf('dbg') >= 0){
+    setTimeout(() => {
+      const vv = window.visualViewport || {};
+      document.title = JSON.stringify({
+        vw: vv.width, vh: vv.height, scale: vv.scale,
+        app: Math.round($('#app').getBoundingClientRect().width)
+      });
+    }, 500);
+  }
 }
 boot();
-if (location.search.includes('dbg')){
-  setTimeout(() => {
-    const rows = [...document.querySelectorAll('.row')].map(r => Math.round(r.scrollWidth));
-    document.title = JSON.stringify({
-      vw: innerWidth, body: document.body.scrollWidth,
-      app: document.getElementById('app').scrollWidth,
-      hdr: document.querySelector('header').scrollWidth,
-      rows, media: document.querySelector('.media').scrollWidth
-    });
-  }, 400);
-}
 })();
 </script>
 </body>
