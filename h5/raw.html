@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BLE raw test</title>
+<style>
+  body{margin:0;padding:16px;background:#0b0d10;color:#e6e9ee;
+    font:15px/1.5 -apple-system,"SF Pro Text",sans-serif}
+  h1{font-size:17px;margin:0 0 12px}
+  button{display:block;width:100%;margin:0 0 10px;padding:14px;font:inherit;font-size:16px;
+    border:0;border-radius:12px;background:#1c2128;color:#e6e9ee}
+  button:active{filter:brightness(1.3)}
+  #out{margin-top:14px;padding:12px;border-radius:12px;background:#0e1216;
+    border:1px solid #1c232c;white-space:pre-wrap;word-break:break-all;
+    font-family:ui-monospace,Menlo,monospace;font-size:12px;min-height:120px;
+    user-select:text;-webkit-user-select:text}
+  .ok{color:#22c55e}.err{color:#ef4444}
+</style>
+</head>
+<body>
+<h1>Web Bluetooth 裸调用测试</h1>
+<button data-mode="all">acceptAllDevices（最裸）</button>
+<button data-mode="prefix">namePrefix XP_</button>
+<button data-mode="svc">services 0xFFE0（完整 UUID）</button>
+<div id="out">点上面任一按钮，结果会写在这里。</div>
+<script>
+const out = document.getElementById('out');
+function show(cls, txt){ out.className = cls; out.textContent = txt; }
+
+function opts(mode){
+  if (mode === 'all') return { acceptAllDevices: true };
+  if (mode === 'prefix') return { filters: [{ namePrefix: 'XP_' }],
+    optionalServices: ['0000ffe0-0000-1000-8000-00805f9b34fb'] };
+  return { filters: [{ services: ['0000ffe0-0000-1000-8000-00805f9b34fb'] }] };
+}
+
+document.querySelectorAll('button').forEach(b => {
+  b.addEventListener('click', () => {
+    const mode = b.dataset.mode;
+    const t0 = Date.now();
+    show('', '调用中… mode=' + mode + '\n' + JSON.stringify(opts(mode)));
+    let p;
+    try{
+      p = navigator.bluetooth.requestDevice(opts(mode));
+    }catch(e){
+      dump('同步抛错', e, t0); return;
+    }
+    p.then(d => {
+      show('ok', '成功 +' + (Date.now()-t0) + 'ms\nname=' + d.name + '\nid=' + d.id);
+      d.gatt.connect()
+        .then(s => s.getPrimaryService('0000ffe0-0000-1000-8000-00805f9b34fb'))
+        .then(sv => sv.getCharacteristic('0000ffe1-0000-1000-8000-00805f9b34fb'))
+        .then(c => { out.textContent += '\nGATT ok, props=' + JSON.stringify(c.properties); })
+        .catch(e => { out.textContent += '\nGATT 失败: ' + describe(e); });
+    }, e => dump('Promise 拒绝', e, t0));
+  });
+});
+
+function dump(label, e, t0){
+  show('err', label + ' +' + (Date.now()-t0) + 'ms\n' + describe(e));
+}
+function describe(e){
+  return [
+    'typeof=' + typeof e,
+    'raw=' + String(e),
+    'ctor=' + (e && e.constructor && e.constructor.name),
+    'name=' + (e && e.name),
+    'message=' + (e && e.message),
+    'code=' + (e && e.code),
+    'stack=' + ((e && e.stack) || '(空)')
+  ].join('\n');
+}
+if (!navigator.bluetooth){
+  show('err', 'navigator.bluetooth 不存在，这个浏览器没有 Web Bluetooth');
+}
+</script>
+</body>
+</html>

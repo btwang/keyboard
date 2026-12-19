@@ -152,6 +152,9 @@
 'use strict';
 
 const SVC = 0xffe0, CHR = 0xffe1;
+// 用完整 128 位字符串，兼容只认字符串解析的实现（Bluefy 等）
+const SVC_S = '0000ffe0-0000-1000-8000-00805f9b34fb';
+const CHR_S = '0000ffe1-0000-1000-8000-00805f9b34fb';
 const DESIGN_W = 1180, DESIGN_H = 520;
 
 const K = {
@@ -247,9 +250,10 @@ function setStat(){
 }
 
 const STRATS = [
-  { id:'prefix', label:'XP_前缀', opts:{ filters:[{ namePrefix:'XP_' }], optionalServices:[SVC] } },
-  { id:'svc',    label:'服务FFE0', opts:{ filters:[{ services:[SVC] }], optionalServices:[SVC] } },
-  { id:'all',    label:'全部设备', opts:{ acceptAllDevices:true, optionalServices:[SVC] } }
+  { id:'prefix',  label:'XP_前缀',  opts:{ filters:[{ namePrefix:'XP_' }], optionalServices:[SVC_S] } },
+  { id:'svc',     label:'服务FFE0', opts:{ filters:[{ services:[SVC_S] }] } },
+  { id:'allbare', label:'全部裸调', opts:{ acceptAllDevices:true } },
+  { id:'all',     label:'全部+服务', opts:{ acceptAllDevices:true, optionalServices:[SVC_S] } }
 ];
 let stratIdx = 0;
 try{
@@ -381,7 +385,11 @@ async function attach(){
   log('GATT 已连接，找服务…');
   let svc;
   try{
-    svc = await withTimeout(server.getPrimaryService(SVC), 10000, 'getPrimaryService');
+    try{
+      svc = await withTimeout(server.getPrimaryService(SVC_S), 10000, 'getPrimaryService(str)');
+    }catch(e1){
+      svc = await withTimeout(server.getPrimaryService(SVC), 10000, 'getPrimaryService(num)');
+    }
   }catch(e){
     let names = [];
     try{ names = (await server.getPrimaryServices()).map(s => s.uuid); }catch(_){}
@@ -389,7 +397,11 @@ async function attach(){
     showErr('这个设备没有 0xFFE0 服务，不是键盘接收器。');
     throw e;
   }
-  chr = await svc.getCharacteristic(CHR);
+  try{
+    chr = await svc.getCharacteristic(CHR_S);
+  }catch(e1){
+    chr = await svc.getCharacteristic(CHR);
+  }
   canWNR = !!(chr.properties && chr.properties.writeWithoutResponse);
   connected = true;
   setStat(); hideErr(); refreshKv();
