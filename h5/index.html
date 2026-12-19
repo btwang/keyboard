@@ -46,7 +46,7 @@
   #err span{flex:1 1 auto;min-width:0}
   #err button{background:#5b2a2a;color:#ffd9d9;padding:6px 12px;font-size:13px}
 
-  #kb{flex:1;display:flex;flex-direction:column;gap:6px;padding:8px;min-height:0;min-width:0;overflow:hidden}
+  #kb{touch-action:none;flex:1;display:flex;flex-direction:column;gap:6px;padding:8px;min-height:0;min-width:0;overflow:hidden}
   .row{display:flex;gap:6px;flex:1;min-height:0;width:100%;min-width:0;overflow:hidden}
   .row.fnrow{flex:0 0 38px;overflow-x:auto;overflow-y:hidden;gap:5px;-webkit-overflow-scrolling:touch}
   .key{flex:1 1 0;display:flex;align-items:center;justify-content:center;background:var(--key);
@@ -437,6 +437,7 @@ function showErr(msg, actionLabel, action){
 function hideErr(){ $('#err').classList.remove('show'); }
 
 /* ---------- 舞台等比缩放 ---------- */
+let curScale = 1, dbgDot = null;
 function fit(){
   const vv = window.visualViewport;
   const vw = vv ? vv.width : window.innerWidth;
@@ -444,6 +445,7 @@ function fit(){
   const ox = vv ? vv.offsetLeft : 0;
   const oy = vv ? vv.offsetTop : 0;
   const s = Math.min(vw / DESIGN_W, vh / DESIGN_H);
+  curScale = s;
   const tx = ox + (vw - DESIGN_W * s) / 2;
   const ty = oy + (vh - DESIGN_H * s) / 2;
   $('#app').style.transform =
@@ -726,35 +728,77 @@ function buildKeyboard(){
     kb.appendChild(div);
   }
 
+  /* 手指按下 = 按键；滑动超过阈值 = 转成鼠标移动（与原生一致） */
+  const DRAG_TH = 7;
+  let kbG = null;
+
+  const keyOf = (e) => {
+    const t = e.target;
+    if (t && t.closest){ const k = t.closest('.key'); if (k) return k; }
+    const p2 = document.elementFromPoint(e.clientX, e.clientY);
+    return (p2 && p2.closest) ? p2.closest('.key') : null;
+  };
+
   kb.addEventListener('pointerdown', (e) => {
-    const el = e.target.closest('.key');
+    const el = keyOf(e);
     if (!el) return;
     e.preventDefault();
     if (!connected){ toast('先点「连接」选设备'); return; }
+    try{ kb.setPointerCapture(e.pointerId); }catch(_){}
     el.classList.add('down');
-    pressed.set(e.pointerId, el);
-    if (el.dataset.mod){ toggleMod(el.dataset.mod); return; }
+    if (dbgDot) dbgDot(e.clientX, e.clientY);
+
+    const mod = el.dataset.mod || '';
     const code = Number(el.dataset.code);
-    if (code === K.CAPS && CFG.caps === 'local'){
+    kbG = { id:e.pointerId, el, code, mod, x0:e.clientX, y0:e.clientY,
+            lx:e.clientX, ly:e.clientY, dragged:false, sent:false };
+
+    if (mod){                       // 修饰键按下立即提交
+      toggleMod(mod);
+      kbG.sent = true;
+      return;
+    }
+    if (code === K.CAPS && CFG.caps === 'local'){   // 本机大写
       capsLocal = !capsLocal;
       el.classList.toggle('on', capsLocal);
       if (capsLocal) modMask |= MOD.shift; else modMask &= ~MOD.shift;
       paintMods(); flushKeyboard();
-      return;
+      kbG.sent = true;
     }
-    pressKey(code);
   }, { passive:false });
 
-  const up = (e) => {
-    const el = pressed.get(e.pointerId);
-    if (!el) return;
-    pressed.delete(e.pointerId);
-    el.classList.remove('down');
-    if (el.dataset.mod) return;
-    releaseKey(Number(el.dataset.code));
+  kb.addEventListener('pointermove', (e) => {
+    if (!kbG || kbG.id !== e.pointerId) return;
+    if (!kbG.dragged){
+      const dx = e.clientX - kbG.x0, dy = e.clientY - kbG.y0;
+      if (Math.hypot(dx, dy) > DRAG_TH * curScale){
+        kbG.dragged = true;
+        kbG.el.classList.remove('down');   // 撤销待发按键，不产生字符
+      } else {
+        return;
+      }
+    }
+    const dx = (e.clientX - kbG.lx) / (curScale || 1);
+    const dy = (e.clientY - kbG.ly) / (curScale || 1);
+    kbG.lx = e.clientX; kbG.ly = e.clientY;
+    const S = Number(CFG.sens) || 1.35;
+    accX += dx * S; accY += dy * S;
+    schedulePad();
+  }, { passive:false });
+
+  const kbEnd = (e) => {
+    if (!kbG || kbG.id !== e.pointerId) return;
+    const g = kbG; kbG = null;
+    g.el.classList.remove('down');
+    if (g.dragged) return;
+    if (g.sent) return;
+    if (!g.el.dataset.code) return;
+    const code = Number(g.el.dataset.code);
+    pressKey(code);
+    setTimeout(() => releaseKey(code), 24);
   };
-  kb.addEventListener('pointerup', up);
-  kb.addEventListener('pointercancel', up);
+  kb.addEventListener('pointerup', kbEnd);
+  kb.addEventListener('pointercancel', kbEnd);
   paintMods();
 }
 
@@ -1422,6 +1466,15 @@ function boot(){
     reconnectKnown();
   }
 
+  if (q.get('hit')){
+    dbgDot = (x, y) => {
+      const d = document.createElement('div');
+      d.style.cssText = 'position:fixed;left:' + (x - 6) + 'px;top:' + (y - 6) +
+        'px;width:12px;height:12px;border-radius:50%;background:#ff3b30;pointer-events:none;z-index:99';
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 600);
+    };
+  }
   if (location.search.indexOf('dbg') >= 0){
     setTimeout(() => {
       const vv = window.visualViewport || {};
