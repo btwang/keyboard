@@ -523,22 +523,16 @@ function fit(){
   const vh = vv ? vv.height : window.innerHeight;
   const ox = vv ? vv.offsetLeft : 0;
   const oy = vv ? vv.offsetTop : 0;
-  const portrait = vh > vw;
+  // 永远使用横屏设计舞台（1180x520），按可视区域等比缩放并居中；
+  // 手机竖握时就是同一套横屏布局缩小显示，不做任何竖屏特判。
   const s = Math.min(vw / DESIGN_W, vh / DESIGN_H);
   curScale = s;
   const tx = ox + (vw - DESIGN_W * s) / 2;
   const ty = oy + (vh - DESIGN_H * s) / 2;
   $('#app').style.transform =
     'translate(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px) scale(' + s.toFixed(4) + ')';
-  // 竖屏：未选择"继续使用"时显示可操作的转向面板
-  const needRot = portrait && !allowPortrait;
-  $('#rotate').classList.toggle('show', needRot);
-  const sub = $('#rotSub');
-  if (sub){
-    sub.textContent = portrait
-      ? '当前竖屏：键盘会缩到 ' + Math.round(s * 100) + '%，点下面按钮可全屏横屏或直接使用'
-      : '键盘按横屏设计；也可以直接在竖屏用小键盘';
-  }
+  const rot = $('#rotate');
+  if (rot && rot.classList.contains('show')) rot.classList.remove('show');
 }
 
 function savePortrait(){
@@ -1669,11 +1663,8 @@ function bindUi(){
   $('#btnDiag').onclick = () => showPanel($('#diag').hidden ? 'diag' : 'kb');
   $('#btnFs').onclick = () => { $('#moreMenu').hidden = true; toggleFullscreen(); };
   $('#btnFsTop').onclick = () => toggleFullscreen();
-  $('#btnRotFs').onclick = () => toggleFullscreen();
-  $('#btnPortrait').onclick = () => {
-    allowPortrait = true; savePortrait(); fit();
-    toast('竖屏模式：键盘整体缩放，横屏更清晰');
-  };
+  if ($('#btnRotFs')) $('#btnRotFs').onclick = () => toggleFullscreen();
+  if ($('#btnPortrait')) $('#btnPortrait').onclick = () => { fit(); };
   $('#errAct').onclick = () => { if (errAction) errAction(); };
   $('#errClose').onclick = hideErr;
   $('#btnSelf').onclick = async () => {
@@ -1758,7 +1749,6 @@ function boot(){
   }
 
   const q = new URLSearchParams(location.search);
-  if (q.get('p') === '1'){ allowPortrait = true; savePortrait(); fit(); }
   if (q.get('mode') === 'tp') setMode('tp');
   if (q.get('mode') === 'set'){ showPanel('set'); }
   if (q.get('mode') === 'gp'){ showPanel('gp'); }
