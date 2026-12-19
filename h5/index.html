@@ -86,6 +86,32 @@
     font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:88vw;text-align:center;z-index:9}
   .toast.show{opacity:1}
 
+  /* 手柄 */
+  #gp{flex:1;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 20px;min-height:0}
+  .gpcol{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+  .gplb{font-size:11px;color:var(--dim);letter-spacing:.08em}
+  .stick{width:160px;height:160px;border-radius:50%;background:radial-gradient(circle at 50% 45%,#1a2029,#0f1318 72%);
+    border:1px solid #263039;position:relative;touch-action:none}
+  .stick .knob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;
+    background:#2a323c;border:1px solid #3a444f;pointer-events:none}
+  .stick .knob.on{background:var(--accent);border-color:var(--accent)}
+  .gpbtn{display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--key);
+    border:1px solid #232a33;font-size:13px;color:var(--fg);white-space:nowrap;overflow:hidden}
+  .gpbtn.down{background:#3f4a58}
+  .shoulders{display:flex;gap:8px;width:100%}
+  .shoulders .gpbtn{flex:1;height:38px}
+  .dpad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,44px);gap:6px}
+  .dpad .gpbtn{width:54px;height:44px;font-size:15px}
+  .gpcenter{display:flex;gap:8px;width:100%}
+  .gpcenter .gpbtn{flex:1;height:36px;font-size:11px}
+  .face{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:8px;
+    justify-items:center;align-items:center}
+  .face .gpbtn{width:56px;height:56px;border-radius:50%;font-size:16px;font-weight:600}
+  .face .gpbtn.a{color:#66bb6a;border-color:#2f5a38}
+  .face .gpbtn.b{color:#ef5350;border-color:#5b2a2a}
+  .face .gpbtn.x{color:#42a5f5;border-color:#26456b}
+  .face .gpbtn.y{color:#ffca28;border-color:#5b4a1f}
+
   /* 设置页 */
   #set{flex:1;overflow:auto;padding:10px 18px 18px;-webkit-overflow-scrolling:touch}
   .grp{margin:0 0 14px}
@@ -101,6 +127,9 @@
   .sw i{position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .15s}
   .sw.on i{transform:translateX(19px)}
   input[type=range]{width:150px;flex:none;accent-color:#3b82f6}
+  input.color{width:44px;height:30px;padding:0;border:1px solid #242d36;border-radius:8px;background:none}
+  select.sel{font:inherit;font-size:13px;color:var(--fg);background:#11161b;border:1px solid #242d36;
+    border-radius:10px;padding:8px 10px;flex:none}
 
   #numpad{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px;min-height:0}
   #numpad .k{display:flex;align-items:center;justify-content:center;background:var(--key);
@@ -167,6 +196,42 @@
       </div>
     </section>
 
+    <section id="gp" hidden>
+      <div class="gpcol">
+        <div class="stick" id="stickL"><div class="knob"></div></div>
+        <div class="gplb">左摇杆 / 按下 L3</div>
+      </div>
+      <div class="gpcol" style="flex:0 0 210px">
+        <div class="shoulders">
+          <div class="gpbtn" data-gb="6">LT</div>
+          <div class="gpbtn" data-gb="4">LB</div>
+          <div class="gpbtn" data-gb="5">RB</div>
+          <div class="gpbtn" data-gb="7">RT</div>
+        </div>
+        <div class="dpad" id="dpad">
+          <div></div><div class="gpbtn" data-hat="0">▲</div><div></div>
+          <div class="gpbtn" data-hat="6">◀</div><div></div><div class="gpbtn" data-hat="2">▶</div>
+          <div></div><div class="gpbtn" data-hat="4">▼</div><div></div>
+        </div>
+        <div class="gpcenter">
+          <div class="gpbtn" data-gb="8">VIEW</div>
+          <div class="gpbtn" data-gb="16">XBOX</div>
+          <div class="gpbtn" data-gb="9">MENU</div>
+        </div>
+      </div>
+      <div class="gpcol">
+        <div class="stick" id="stickR"><div class="knob"></div></div>
+        <div class="gplb">右摇杆 / 按下 R3</div>
+      </div>
+      <div class="gpcol">
+        <div class="face">
+          <div></div><div class="gpbtn y" data-gb="3">Y</div><div></div>
+          <div class="gpbtn x" data-gb="2">X</div><div></div><div class="gpbtn b" data-gb="1">B</div>
+          <div></div><div class="gpbtn a" data-gb="0">A</div><div></div>
+        </div>
+      </div>
+    </section>
+
     <section id="set" hidden></section>
 
     <section id="diag" hidden>
@@ -211,8 +276,7 @@ const LETTERS = {q:0x14,w:0x1A,e:0x08,r:0x15,t:0x17,y:0x1C,u:0x18,i:0x0C,o:0x12,
   z:0x1D,x:0x1B,c:0x06,v:0x19,b:0x05,n:0x11,m:0x10};
 const MOD = {ctrl:0x01, shift:0x02, alt:0x04, gui:0x08};
 
-const ROWS = [
-  ['__f'],
+const BASE_ROWS = [
   [{t:'`',c:K.GRAVE},{t:'1',c:DIGITS[1]},{t:'2',c:DIGITS[2]},{t:'3',c:DIGITS[3]},
    {t:'4',c:DIGITS[4]},{t:'5',c:DIGITS[5]},{t:'6',c:DIGITS[6]},{t:'7',c:DIGITS[7]},
    {t:'8',c:DIGITS[8]},{t:'9',c:DIGITS[9]},{t:'0',c:DIGITS[0]},{t:'-',c:K.MINUS},
@@ -227,12 +291,58 @@ const ROWS = [
    {t:'Enter',c:K.ENTER,w:1.7,cls:'acc'}],
   [{t:'Shift',m:'shift',w:1.7},{t:'z',c:LETTERS.z},{t:'x',c:LETTERS.x},{t:'c',c:LETTERS.c},
    {t:'v',c:LETTERS.v},{t:'b',c:LETTERS.b},{t:'n',c:LETTERS.n},{t:'m',c:LETTERS.m},
-   {t:',',c:K.COMMA},{t:'.',c:K.DOT},{t:'/',c:K.SLASH},{t:'Shift',m:'shift',w:1.7},
-   {t:'↑',c:K.UP,cls:'acc'}],
-  [{t:'Ctrl',m:'ctrl',w:1.4},{t:'Win',m:'gui'},{t:'Alt',m:'alt',w:1.1},
-   {t:'',c:K.SPACE,cls:'space',w:5.2},{t:'Alt',m:'alt',w:1.1},{t:'Ctrl',m:'ctrl',w:1.4},
-   {t:'←',c:K.LEFT,cls:'acc'},{t:'↓',c:K.DOWN,cls:'acc'},{t:'→',c:K.RIGHT,cls:'acc'}]
+   {t:',',c:K.COMMA},{t:'.',c:K.DOT},{t:'/',c:K.SLASH},{t:'Shift',m:'shift',w:1.7}]
 ];
+
+/* 七套键盘几何：F 行、右侧导航列、Win/Cmd 键、空格宽度、扩展导航键 */
+const GEOMS = [
+  {id:'CLASSIC_75', t:'经典 75%', frow:true,  fnav:true,  navcol:false, win:true,  space:5.2},
+  {id:'STANDARD_65',t:'标准 65%', frow:false, fnav:false, navcol:true,  win:true,  space:5.4},
+  {id:'HHKB_60',    t:'HHKB 60%', frow:false, fnav:false, navcol:false, win:false, space:6.6},
+  {id:'BALANCED_65',t:'均衡 65%', frow:false, fnav:false, navcol:true,  win:true,  space:6.2},
+  {id:'INLINE_75',  t:'直列 75%', frow:true,  fnav:false, navcol:false, win:true,  space:5.2},
+  {id:'COMPACT_75', t:'紧凑 75%', frow:true,  fnav:true,  navcol:false, win:false, space:4.6},
+  {id:'EXTENDED_65',t:'扩展 65%', frow:false, fnav:false, navcol:true,  win:true,  space:6.2, ext:true}
+];
+function geomById(id){ return GEOMS.find(g => g.id === id) || GEOMS[0]; }
+
+const NAV_KEYS = [
+  {t:'Del', c:K.DEL}, {t:'Home', c:K.HOME}, {t:'PgUp', c:K.PGUP},
+  {t:'PgDn', c:K.PGDN}, {t:'End', c:K.END}
+];
+const NAV_KEYS_EXT = [
+  {t:'Ins', c:0x49}, {t:'Del', c:K.DEL}, {t:'Home', c:K.HOME},
+  {t:'PgUp', c:K.PGUP}, {t:'PgDn', c:K.PGDN}
+];
+
+function rowsFor(geo){
+  const rows = [];
+  if (geo.frow) rows.push(['__f']);
+  const navKeys = geo.ext ? NAV_KEYS_EXT : NAV_KEYS;
+  BASE_ROWS.forEach((base, i) => {
+    const row = base.map(k => Object.assign({}, k));
+    if (geo.navcol && i < 4){
+      const nk = navKeys[i];
+      row.push({ t:nk.t, c:nk.c, w:0.95 });
+    }
+    rows.push(row);
+  });
+
+  const bottom = [{t:'Ctrl',m:'ctrl',w:1.4}];
+  if (geo.win) bottom.push({t:'Win',m:'gui'});
+  else bottom.push({t:'Cmd',m:'gui'});
+  bottom.push({t:'Alt',m:'alt',w:1.1});
+  bottom.push({t:'',c:K.SPACE,cls:'space',w:geo.space});
+  bottom.push({t:'Alt',m:'alt',w:1.1});
+  bottom.push({t:'Ctrl',m:'ctrl',w:1.4});
+  if (geo.navcol) bottom.push({t:'End',c:K.END,w:0.95});
+  bottom.push({t:'←',c:K.LEFT,cls:'acc'});
+  bottom.push({t:'↓',c:K.DOWN,cls:'acc'});
+  bottom.push({t:'→',c:K.RIGHT,cls:'acc'});
+  rows.push(bottom);
+  return rows;
+}
+
 const FKEYS = ['Esc','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','Del','Home','End','PgUp','PgDn'];
 
 let dev = null, chr = null, connected = false, canWNR = false;
@@ -244,7 +354,7 @@ const stats = { writes:0, errors:0, blocks:[], gaps:[], last:0 };
 
 /* ---------- 配置 ---------- */
 const CFG_DEF = {
-  layout:'full',     // full | compact
+  geom:'CLASSIC_75', // 七套几何之一
   touch:'balanced',  // precise | balanced | broad
   caps:'local',      // host | local
   sound:'0',         // 0 | 1
@@ -253,7 +363,10 @@ const CFG_DEF = {
   sens:1.35,
   modpos:'off',      // off | left | right | both
   write:'auto',      // auto | wnr | wr
-  pad:'trackpad'     // trackpad | numpad
+  pad:'trackpad',    // trackpad | numpad
+  console:'xbox',    // xbox | ps
+  accent:'',         // 自定义主色，空=跟随主题
+  keycap:''          // 自定义键帽色
 };
 const CFG = Object.assign({}, CFG_DEF);
 try{ Object.assign(CFG, JSON.parse(localStorage.getItem('kb_cfg') || '{}')); }catch(_){}
@@ -271,6 +384,8 @@ function applyTheme(){
   r.setProperty('--key', t.key); r.setProperty('--key2', t.key2);
   r.setProperty('--fg', t.fg); r.setProperty('--dim', t.dim);
   document.body.classList.toggle('light', CFG.theme === 'light');
+  if (CFG.accent) r.setProperty('--accent', CFG.accent);
+  if (CFG.keycap) r.setProperty('--key', CFG.keycap);
 }
 
 let capsLocal = false;
@@ -577,11 +692,13 @@ function paintMods(){
 function buildKeyboard(){
   const kb = $('#kb');
   kb.innerHTML = '';
-  for (const row of ROWS){
+  modEls.clear(); pressed.clear();
+  for (const row of rowsFor(geomById(CFG.geom))){
     const div = document.createElement('div');
     if (row[0] === '__f'){
       div.className = 'row fnrow';
-      for (const name of FKEYS){
+      const fkList = geomById(CFG.geom).fnav ? FKEYS : FKEYS.slice(0, 13);
+      for (const name of fkList){
         const b = document.createElement('div');
         b.className = 'key';
         b.textContent = name;
@@ -835,6 +952,43 @@ function rowSeg(title, sub, key, opts){
   row.appendChild(lb); row.appendChild(seg);
   return row;
 }
+function rowSelect(title, sub, key, opts){
+  const row = el('div', 'item');
+  const lb = el('div', 'lb');
+  lb.appendChild(el('span', null, title));
+  if (sub) lb.appendChild(el('small', null, sub));
+  const sel = document.createElement('select');
+  sel.className = 'sel';
+  for (const o of opts){
+    const op = document.createElement('option');
+    op.value = o.v; op.textContent = o.t;
+    if (CFG[key] === o.v) op.selected = true;
+    sel.appendChild(op);
+  }
+  sel.onchange = () => { CFG[key] = sel.value; saveCfg(); applyAll(); };
+  row.appendChild(lb); row.appendChild(sel);
+  return row;
+}
+function rowColor(title, sub, key){
+  const row = el('div', 'item');
+  const lb = el('div', 'lb');
+  lb.appendChild(el('span', null, title));
+  if (sub) lb.appendChild(el('small', null, sub));
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex;align-items:center;gap:8px;flex:none';
+  const inp = document.createElement('input');
+  inp.type = 'color';
+  inp.className = 'color';
+  inp.value = CFG[key] || (key === 'accent' ? '#3b82f6' : '#1c2128');
+  inp.oninput = () => { CFG[key] = inp.value; saveCfg(); applyTheme(); };
+  const reset = el('button', 'ghost', '跟随主题');
+  reset.style.padding = '6px 10px';
+  reset.style.fontSize = '12px';
+  reset.onclick = () => { CFG[key] = ''; saveCfg(); applyTheme(); };
+  wrap.appendChild(inp); wrap.appendChild(reset);
+  row.appendChild(lb); row.appendChild(wrap);
+  return row;
+}
 function rowSwitch(title, sub, get, set){
   const row = el('div', 'item');
   const lb = el('div', 'lb');
@@ -864,8 +1018,8 @@ function buildSettings(){
 
   const g1 = el('div', 'grp');
   g1.appendChild(el('h3', null, '键盘'));
-  g1.appendChild(rowSeg('输入布局', '紧凑模式隐藏 F 行，键位更大', 'layout',
-    [{v:'full', t:'全尺寸'}, {v:'compact', t:'紧凑'}]));
+  g1.appendChild(rowSelect('输入布局', '七套几何，F 行与右侧导航列不同', 'geom',
+    GEOMS.map(g => ({v:g.id, t:g.t}))));
   g1.appendChild(rowSeg('按键触控区域', '宽松更容易按中，也更易误触', 'touch',
     [{v:'precise', t:'精准'}, {v:'balanced', t:'均衡'}, {v:'broad', t:'宽松'}]));
   g1.appendChild(rowSeg('大写锁定', '跟随主机指示需主机回报 LED，H5 无法读取', 'caps',
@@ -885,10 +1039,18 @@ function buildSettings(){
     (v) => { CFG.pad = v ? 'numpad' : 'trackpad'; saveCfg(); }));
   set.appendChild(g2);
 
+  const g2b = el('div', 'grp');
+  g2b.appendChild(el('h3', null, '手柄'));
+  g2b.appendChild(rowSeg('手柄类型', '只影响面板上的按键标注', 'console',
+    [{v:'xbox', t:'Xbox'}, {v:'ps', t:'PlayStation'}]));
+  set.appendChild(g2b);
+
   const g3 = el('div', 'grp');
   g3.appendChild(el('h3', null, '外观'));
   g3.appendChild(rowSeg('主题', null, 'theme',
     [{v:'dark', t:'深灰'}, {v:'black', t:'纯黑'}, {v:'light', t:'浅色'}]));
+  g3.appendChild(rowColor('主色', '强调色：连接按钮、开关、选中态', 'accent'));
+  g3.appendChild(rowColor('键帽色', '按键底色，可搭配任意主题', 'keycap'));
   set.appendChild(g3);
 
   const g4 = el('div', 'grp');
@@ -912,9 +1074,13 @@ function buildSettings(){
   set.appendChild(g4);
 }
 
+let builtGeom = null;
 function applyLayout(){
-  const fnRow = document.querySelector('.row.fnrow');
-  if (fnRow) fnRow.hidden = CFG.layout === 'compact';
+  if (builtGeom !== CFG.geom){
+    builtGeom = CFG.geom;
+    heldKeys.clear(); modMask = 0;
+    buildKeyboard();
+  }
 }
 function applyTouchArea(){
   const kb = $('#kb');
@@ -934,7 +1100,7 @@ function applyTp(){
     : (CFG.modpos === 'right' ? 'flex-end' : 'space-between');
 }
 function applyAll(){
-  applyTheme(); applyLayout(); applyTouchArea(); applyTp();
+  applyTheme(); applyLayout(); applyTouchArea(); applyTp(); applyGamepadConsole();
 }
 
 /* ---------- 数字键盘 ---------- */
@@ -971,13 +1137,157 @@ function buildNumpad(){
   box.addEventListener('pointercancel', up);
 }
 
+/* ---------- 手柄 ---------- */
+const gpButtons = new Set();
+let gpHat = -1;
+const gpAx = { lx:0, ly:0, rx:0, ry:0 };
+let gpRaf = 0, gpDirty = false;
+
+function putAxis(out, off, v){
+  const x = Math.max(0, Math.min(65535, Math.round(v)));
+  out[off] = x & 0xff; out[off + 1] = (x >> 8) & 0xff;
+}
+function gpFrame(){
+  const out = new Uint8Array(14);
+  let mask = 0;
+  for (const b of gpButtons) mask |= (1 << b);
+  out[0] = mask & 0xff;
+  out[1] = (mask >> 8) & 0xff;
+  out[2] = (mask >> 16) & 0x07;
+  out[3] = (gpHat >= 0 && gpHat <= 7) ? gpHat : 0x0f;
+  const ax = (v) => (v + 1) * 32767.5;
+  putAxis(out, 4,  ax(gpAx.lx));
+  putAxis(out, 6,  ax(gpAx.ly));
+  putAxis(out, 8,  ax(gpAx.rx));
+  putAxis(out, 10, ax(gpAx.ry));
+  putAxis(out, 12, 32768);
+  return out;
+}
+function gpSend(){
+  gpRaf = 0;
+  if (!gpDirty) return;
+  gpDirty = false;
+  writeFrame(gpFrame());
+}
+function gpSchedule(){
+  gpDirty = true;
+  if (!gpRaf) gpRaf = requestAnimationFrame(gpSend);
+}
+
+function buildGamepad(){
+  const gp = $('#gp');
+
+  // 按键（含肩键、中心键）
+  gp.querySelectorAll('[data-gb]').forEach(b => {
+    const id = Number(b.dataset.gb);
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!connected){ toast('先点「连接」选设备'); return; }
+      gpButtons.add(id);
+      b.classList.add('down');
+      haptic(); gpSchedule();
+    });
+    const up = () => { if (gpButtons.delete(id)){ b.classList.remove('down'); gpSchedule(); } };
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('pointerleave', up);
+  });
+
+  // D-Pad（hat 0..7）
+  gp.querySelectorAll('[data-hat]').forEach(b => {
+    const h = Number(b.dataset.hat);
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!connected){ toast('先点「连接」选设备'); return; }
+      gpHat = h; b.classList.add('down'); haptic(); gpSchedule();
+    });
+    const up = () => { if (gpHat === h){ gpHat = -1; b.classList.remove('down'); gpSchedule(); } };
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('pointerleave', up);
+  });
+
+  // 摇杆
+  const bindStick = (el, kx, ky, clickId) => {
+    const knob = el.querySelector('.knob');
+    let active = false, t0 = 0, moved = 0;
+    const set = (e) => {
+      const r = el.getBoundingClientRect();
+      let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2 - 14);
+      let dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2 - 14);
+      const len = Math.hypot(dx, dy);
+      if (len > 1){ dx /= len; dy /= len; }
+      gpAx[kx] = dx; gpAx[ky] = dy;
+      knob.style.transform = 'translate(' + (dx * (r.width / 2 - 30)).toFixed(1) + 'px,' +
+                             (dy * (r.height / 2 - 30)).toFixed(1) + 'px)';
+      gpSchedule();
+    };
+    el.addEventListener('pointerdown', (e) => {
+      try{ el.setPointerCapture(e.pointerId); }catch(_){}
+      if (!connected){ toast('先点「连接」选设备'); return; }
+      active = true; t0 = performance.now(); moved = 0;
+      knob.classList.add('on');
+      set(e);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!active) return;
+      moved += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0);
+      set(e);
+    });
+    const end = () => {
+      if (!active) return;
+      active = false;
+      knob.classList.remove('on');
+      knob.style.transform = '';
+      gpAx[kx] = 0; gpAx[ky] = 0;
+      if (moved < 6 && performance.now() - t0 < 400){
+        // 轻点 = 摇杆按下（L3/R3）
+        gpButtons.add(clickId); gpSchedule();
+        setTimeout(() => { gpButtons.delete(clickId); gpSchedule(); }, 90);
+      }
+      gpSchedule();
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  };
+  bindStick($('#stickL'), 'lx', 'ly', 10);
+  bindStick($('#stickR'), 'rx', 'ry', 11);
+
+  applyGamepadConsole();
+}
+
+function applyGamepadConsole(){
+  const xbox = [
+    {sel:'.face .gpbtn.y', t:'Y'}, {sel:'.face .gpbtn.x', t:'X'},
+    {sel:'.face .gpbtn.b', t:'B'}, {sel:'.face .gpbtn.a', t:'A'},
+    {sel:'.shoulders [data-gb="4"]', t:'LB'}, {sel:'.shoulders [data-gb="5"]', t:'RB'},
+    {sel:'.shoulders [data-gb="6"]', t:'LT'}, {sel:'.shoulders [data-gb="7"]', t:'RT'},
+    {sel:'.gpcenter [data-gb="8"]', t:'VIEW'}, {sel:'.gpcenter [data-gb="9"]', t:'MENU'},
+    {sel:'.gpcenter [data-gb="16"]', t:'XBOX'}
+  ];
+  const ps = [
+    {sel:'.face .gpbtn.y', t:'△'}, {sel:'.face .gpbtn.x', t:'☐'},
+    {sel:'.face .gpbtn.b', t:'◯'}, {sel:'.face .gpbtn.a', t:'✕'},
+    {sel:'.shoulders [data-gb="4"]', t:'L1'}, {sel:'.shoulders [data-gb="5"]', t:'R1'},
+    {sel:'.shoulders [data-gb="6"]', t:'L2'}, {sel:'.shoulders [data-gb="7"]', t:'R2'},
+    {sel:'.gpcenter [data-gb="8"]', t:'CREATE'}, {sel:'.gpcenter [data-gb="9"]', t:'OPTIONS'},
+    {sel:'.gpcenter [data-gb="16"]', t:'PS'}
+  ];
+  const map = (CFG.console === 'ps') ? ps : xbox;
+  for (const m of map){
+    const e = document.querySelector('#gp ' + m.sel);
+    if (e) e.textContent = m.t;
+  }
+}
+
 function showPanel(p){
   $('#kb').hidden = p !== 'kb';
   $('#tp').hidden = p !== 'tp';
   document.querySelector('.media').hidden = p !== 'kb';
   $('#diag').hidden = p !== 'diag';
   $('#set').hidden = p !== 'set';
-  $('#btnMode').textContent = (p === 'tp') ? '键盘' : '触控板';
+  $('#gp').hidden = p !== 'gp';
+  $('#btnMode').textContent = (p === 'kb') ? '触控板' : (p === 'tp' ? '手柄' : '键盘');
   $('#btnDiag').setAttribute('aria-pressed', String(p === 'diag'));
   $('#btnSet').setAttribute('aria-pressed', String(p === 'set'));
 }
@@ -993,7 +1303,10 @@ function bindUi(){
     await pick();
   };
   $('#btnScan').onclick = () => { cycleStrat(); };
-  $('#btnMode').onclick = () => showPanel($('#tp').hidden ? 'tp' : 'kb');
+  $('#btnMode').onclick = () => {
+    const next = !$('#tp').hidden ? 'gp' : (!$('#gp').hidden ? 'kb' : 'tp');
+    showPanel(next);
+  };
   $('#btnSet').onclick = () => showPanel($('#set').hidden ? 'set' : 'kb');
   $('#btnDiag').onclick = () => showPanel($('#diag').hidden ? 'diag' : 'kb');
   $('#btnFs').onclick = async () => {
@@ -1078,7 +1391,7 @@ function bindUi(){
 
 /* ---------- boot ---------- */
 function boot(){
-  buildKeyboard(); buildTouchpad(); buildMedia(); buildNumpad(); buildSettings(); bindUi();
+  buildKeyboard(); buildTouchpad(); buildMedia(); buildNumpad(); buildGamepad(); buildSettings(); bindUi();
   setStat(); refreshKv(); fit(); syncScanBtn(); applyAll();
 
   window.addEventListener('resize', fit);
@@ -1091,6 +1404,10 @@ function boot(){
   const q = new URLSearchParams(location.search);
   if (q.get('mode') === 'tp') setMode('tp');
   if (q.get('mode') === 'set'){ showPanel('set'); }
+  if (q.get('mode') === 'gp'){ showPanel('gp'); }
+  if (q.get('geom') && geomById(q.get('geom')).id === q.get('geom')){
+    CFG.geom = q.get('geom'); applyLayout();
+  }
   if (q.get('mode') === 'diag'){
     $('#diag').hidden = false;
     $('#kb').hidden = true;
