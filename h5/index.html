@@ -298,6 +298,7 @@
         <button id="btnRelease" class="ghost">释放全部</button>
         <button id="btnClear" class="ghost">清空</button>
         <button id="btnSelf" class="ghost">自检</button>
+        <button id="btnFsProbe" class="ghost">全屏探测</button>
         <button id="btnCopy" class="ghost">复制日志</button>
       </div>
       <div class="kv" id="kv"></div>
@@ -554,6 +555,7 @@ async function toggleFullscreen(){
     setTimeout(fit, 250);
     return;
   }
+  if (tryHostFullscreen(true)){ setTimeout(fit, 400); return; }
   const req = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen;
   if (!req){ fsHelp(); return; }
   try{
@@ -564,6 +566,77 @@ async function toggleFullscreen(){
     }catch(_){}
     setTimeout(fit, 300);
   }catch(e){ fsHelp(); }
+}
+
+/* 探测宿主（Bluefy / Safari / 独立模式）是否暴露全屏能力或私有桥 */
+function fsProbe(){
+  const out = {};
+  try{ out.fsEnabled = document.fullscreenEnabled; }catch(_){}
+  try{ out.wkFsEnabled = document.webkitFullscreenEnabled; }catch(_){}
+  try{ out.reqEl = typeof document.documentElement.requestFullscreen; }catch(_){}
+  try{ out.reqElWk = typeof document.documentElement.webkitRequestFullscreen; }catch(_){}
+  try{ out.exitWk = typeof document.webkitExitFullscreen; }catch(_){}
+  out.standalone = !!navigator.standalone;
+  out.displayMode = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ? 'standalone' : 'browser';
+  out.screen = screen.width + 'x' + screen.height + ' avail ' + screen.availWidth + 'x' + screen.availHeight;
+  out.orientation = (screen.orientation && screen.orientation.type) || (window.orientation !== undefined ? 'angle ' + window.orientation : '-');
+  try{
+    out.handlers = Object.keys((window.webkit && window.webkit.messageHandlers) || {});
+  }catch(_){ out.handlers = 'err'; }
+  const cands = [];
+  const scan = (obj, prefix, depth) => {
+    if (!obj || depth > 2) return;
+    let keys = [];
+    try{ keys = Object.keys(obj); }catch(_){ return; }
+    keys.forEach(k => {
+      if (/bluefy|fullscreen|full_screen|native|bridge|host|app_|xpb/i.test(k)) {
+        let t = '?';
+        try{ t = typeof obj[k]; }catch(_){}
+        cands.push(prefix + k + ' : ' + t);
+      }
+    });
+  };
+  scan(window, 'window.', 0);
+  try{ scan(window.webkit, 'webkit.', 0); }catch(_){}
+  try{ scan(window.navigator, 'navigator.', 0); }catch(_){}
+  out.candidates = cands.slice(0, 40);
+  log('全屏探测 ' + JSON.stringify(out, null, 1));
+  return out;
+}
+
+/* 若宿主有私有全屏桥则先走桥，返回 true 表示已发出调用 */
+function tryHostFullscreen(enter){
+  const names = ['bluefy', 'Bluefy', 'bluefyBridge', 'xpb', 'hostBridge'];
+  const methods = enter
+    ? ['enterFullscreen', 'setFullscreen', 'fullscreen', 'requestFullscreen', 'setFullScreen']
+    : ['exitFullscreen', 'setFullscreen', 'leaveFullscreen'];
+  for (const n of names){
+    let o = null;
+    try{ o = window[n]; }catch(_){}
+    if (!o) continue;
+    for (const m of methods){
+      try{
+        if (typeof o[m] === 'function'){
+          o[m](enter === true ? true : false);
+          log('调用宿主桥 ' + n + '.' + m + '()');
+          return true;
+        }
+      }catch(_){}
+    }
+  }
+  try{
+    const h = window.webkit && window.webkit.messageHandlers;
+    if (h){
+      for (const m of ['fullscreen', 'setFullscreen', 'bluefyFullscreen']){
+        if (h[m] && typeof h[m].postMessage === 'function'){
+          h[m].postMessage({ action: enter ? 'enter' : 'exit' });
+          log('调用 messageHandlers.' + m);
+          return true;
+        }
+      }
+    }
+  }catch(_){}
+  return false;
 }
 
 function fsHelp(){
@@ -1633,6 +1706,7 @@ function bindUi(){
       ta.remove();
     }
   };
+  $('#btnFsProbe').onclick = () => { fsProbe(); showPanel('diag'); };
   $('#btnStress').onclick = () => stress(60);
   $('#btnRelease').onclick = releaseAll;
   $('#btnClear').onclick = () => {
