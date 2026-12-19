@@ -133,6 +133,7 @@
         <button id="btnStress" class="primary">压测 60 帧</button>
         <button id="btnRelease" class="ghost">释放全部</button>
         <button id="btnClear" class="ghost">清空</button>
+        <button id="btnSelf" class="ghost">自检</button>
       </div>
       <div class="kv" id="kv"></div>
       <div class="sect">日志</div>
@@ -304,8 +305,26 @@ async function pick(kind){
               '全部设备扫描', () => pick('all'));
       return;
     }
-    // 全部设备模式下的通用 Error：多半是系统蓝牙/授权层面
-    showErr('扫描失败（' + n + ': ' + msg + '）。请确认：①手机蓝牙已打开 ②Bluefy 允许了蓝牙权限 ③dongle 已上电。',
+    // 全部设备模式下的通用 Error：多半是系统蓝牙/授权层面。把环境信息拼进提示里，一眼定位。
+    const info = await envInfo();
+    log('失败时环境: ' + info);
+
+    // 兜底：如果能拿到已授权设备，跳过选择器直接连
+    try{
+      if (navigator.bluetooth.getDevices){
+        const list = await navigator.bluetooth.getDevices();
+        log('已授权设备 ' + list.length + ' 个');
+        if (list.length){
+          dev = list[0];
+          showErr('扫描被拒（' + n + '），但找到已授权设备，直接尝试连接它…');
+          await attach();
+          return;
+        }
+      }
+    }catch(_){}
+
+    showErr('扫描失败（' + n + (msg !== '(无 message)' ? ': ' + msg : '') + '）｜' + info +
+            '。逐项查：蓝牙开关 → Bluefy 的系统蓝牙权限 → 是否 https → dongle 是否上电。',
             '重试', () => pick('all'));
   }
 }
@@ -677,6 +696,23 @@ function bindUi(){
   };
   $('#errAct').onclick = () => { if (errAction) errAction(); };
   $('#errClose').onclick = hideErr;
+  $('#btnSelf').onclick = async () => {
+    const out = {
+      secure: window.isSecureContext,
+      ua: navigator.userAgent,
+      hasBT: !!navigator.bluetooth,
+      hasRequest: !!(navigator.bluetooth && navigator.bluetooth.requestDevice),
+      hasGetDevices: !!(navigator.bluetooth && navigator.bluetooth.getDevices)
+    };
+    try{
+      out.adapter = await navigator.bluetooth.getAvailability();
+    }catch(e){ out.adapter = 'err:' + e.name; }
+    try{
+      out.granted = (await navigator.bluetooth.getDevices()).map(d => d.name || d.id);
+    }catch(e){ out.granted = 'err:' + e.name; }
+    log('自检 ' + JSON.stringify(out, null, 1));
+    showErr('自检结果已写入诊断日志，截图给我即可。');
+  };
   $('#btnStress').onclick = () => stress(60);
   $('#btnRelease').onclick = releaseAll;
   $('#btnClear').onclick = () => {
