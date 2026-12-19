@@ -73,7 +73,7 @@
   .kv div:nth-child(odd){color:var(--dim)}
   .kv div:nth-child(even){text-align:right;color:var(--fg)}
   .sect{color:var(--dim);margin:12px 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
-  #log{white-space:pre-wrap;color:#9aa4b1;line-height:1.5;max-height:150px;overflow:auto;
+  #log{user-select:text;-webkit-user-select:text;white-space:pre-wrap;color:#9aa4b1;line-height:1.5;max-height:150px;overflow:auto;
     background:#0e1216;border:1px solid #1c232c;border-radius:10px;padding:8px}
   .bar{display:flex;gap:8px;margin-bottom:10px}
   .bar button{flex:1}
@@ -135,6 +135,7 @@
         <button id="btnRelease" class="ghost">释放全部</button>
         <button id="btnClear" class="ghost">清空</button>
         <button id="btnSelf" class="ghost">自检</button>
+        <button id="btnCopy" class="ghost">复制日志</button>
       </div>
       <div class="kv" id="kv"></div>
       <div class="sect">日志</div>
@@ -310,6 +311,11 @@ async function pick(){
     const n = (e && e.name) ? e.name : 'Error';
     const msg = (e && e.message) ? e.message : '(无 message)';
     log('requestDevice 异常: name=' + n + ' message=' + msg);
+    log('detail: ' + JSON.stringify({
+      name:n, message:msg, code:(e && e.code) || '',
+      ctor:(e && e.constructor && e.constructor.name) || '',
+      stack:((e && e.stack) || '').split('\n').slice(0,3).join(' | ')
+    }));
 
     if (n === 'NotFoundError'){
       showErr('没挑中设备或没有匹配项（方式=' + strat.label + '）。换一种扫描方式，或确认 dongle 已上电。',
@@ -730,6 +736,19 @@ function bindUi(){
     }catch(e){ out.granted = 'err:' + e.name; }
     log('自检 ' + JSON.stringify(out, null, 1));
     showErr('自检结果已写入诊断日志，截图给我即可。');
+  };
+  $('#btnCopy').onclick = async () => {
+    const txt = '冲键盘H5诊断\n' + location.href + '\n' + navigator.userAgent + '\n\n' + logEl.textContent;
+    try{
+      await navigator.clipboard.writeText(txt);
+      toast('日志已复制');
+    }catch(e){
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); toast('日志已复制'); }
+      catch(_){ toast('长按日志框手动复制'); }
+      ta.remove();
+    }
   };
   $('#btnStress').onclick = () => stress(60);
   $('#btnRelease').onclick = releaseAll;
